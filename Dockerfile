@@ -1,4 +1,4 @@
-# Image of the Claude server (DESIGN.md, section 9.5).
+# Image of the Claude server (DESIGN.md, section 9.4).
 # The build context is .local_assets/build/ of the project, in the layout of the workspace.
 # update.sh fills it with git archive of this project and of maya/tools/auth, and the schema file of the Agent Broker.
 FROM ubuntu:26.04

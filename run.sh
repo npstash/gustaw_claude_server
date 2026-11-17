@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of the Claude server (DESIGN.md, section 9.4). update.sh builds and runs the container.
+# Tests of the Claude server (README.md, "Tests"). update.sh builds and runs the container.
 #   run.sh test [pytest args]   in a venv: install the dev requirements and run the tests (CI)
 set -euo pipefail
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

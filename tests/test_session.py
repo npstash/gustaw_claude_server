@@ -661,7 +661,7 @@ def test_interrupt(root: Path) -> None:
         assert await rig.sessions.interrupt(sid) == "working"
         await settle()
         assert rig.clients[0].interrupted and rig.sessions.state(sid) == "idle"
-        assert {"session": sid, "kind": "lifecycle", "command_id": command,
+        assert {"session": sid, "kind": "command_dropped", "command_id": command,
                 "text": NOTICE_INTERRUPTED} in notices(drain(sub))
         with pytest.raises(SessionNotFoundError):
             await rig.sessions.interrupt(str(uuid.uuid4()))
@@ -680,7 +680,7 @@ def test_delete_interrupts_ends_and_forgets(root: Path) -> None:
         assert await rig.sessions.delete(sid) is True
         await settle()
         items = drain(sub)
-        assert {"session": sid, "kind": "lifecycle", "command_id": command,
+        assert {"session": sid, "kind": "command_dropped", "command_id": command,
                 "text": NOTICE_INTERRUPTED} in notices(items)
         assert sub.ended
         assert client.interrupted and client.disconnected
@@ -1010,7 +1010,7 @@ def test_delete_during_a_start(root: Path) -> None:
         await settle()
         client = rig.clients[0]
         assert len(rig.clients) == 1 and not client.connected and client.disconnected and client.prompts == []
-        assert (sid, "lifecycle", command, NOTICE_INTERRUPTED) in rig.hub.noticed
+        assert (sid, "command_dropped", command, NOTICE_INTERRUPTED) in rig.hub.noticed
         assert rig.sessions.open_sessions() == 0 and rig.sessions.state(sid) == "idle"
         with pytest.raises(SessionNotFoundError):
             await rig.sessions.run_command(sid, cid(), "again")

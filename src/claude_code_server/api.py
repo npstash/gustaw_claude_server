@@ -2,7 +2,7 @@
 
 HTTP with no TLS and no authentication. The Agent Broker calls it on the local machine.
 Each answer body is checked against the schema of the Agent Broker.
-The streams send no heartbeat: the connection is local (DESIGN of the Agent Broker, section 6.2).
+The streams send no heartbeat: the connection is local (DESIGN of the Agent Broker, section 6.1.2).
 """
 from __future__ import annotations
 

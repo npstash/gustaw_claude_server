@@ -2,7 +2,7 @@
 
 Each test asserts the correct behaviour. It fails today, thus it has ``xfail(strict=True)``
 (owner decision R1b). After a fix, the test passes and the strict mark fails the run. Then remove the mark.
-The test of the user settings of Claude Code has the marks ``target`` and ``target_claude`` (DESIGN.md, section 9.4).
+The test of the user settings of Claude Code has the marks ``target`` and ``target_claude`` (README.md, "Tests").
 It has no xfail mark: it passed with Claude Code 2.1.281. Run it with ``run.sh test -m target``.
 """
 from __future__ import annotations

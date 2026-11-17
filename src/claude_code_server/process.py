@@ -450,7 +450,7 @@ class SessionProcess:
                     await asyncio.wait_for(self._interrupt_and_wait(client), DELETE_WAIT_S)
             command = self._clear_current()
             if command is not None:
-                self._ctx.hub.notice(self.session_id, "lifecycle", NOTICE_INTERRUPTED, command.id)
+                self._ctx.hub.notice(self.session_id, "command_dropped", NOTICE_INTERRUPTED, command.id)
         self._clear_current()
         client, pump = self._detach()
         if interrupt and self.state == "working":
@@ -629,7 +629,7 @@ class SessionProcess:
     async def _publish_result(self, command: Command, message: ResultMessage) -> None:
         if message.terminal_reason in ABORTED:
             log.info("Session %s: command %s interrupted", self.session_id, command.id)
-            self._ctx.hub.notice(self.session_id, "lifecycle", NOTICE_INTERRUPTED, command.id)
+            self._ctx.hub.notice(self.session_id, "command_dropped", NOTICE_INTERRUPTED, command.id)
         elif message.is_error or message.subtype != "success":
             text = (message.result or "; ".join(message.errors or []) or message.subtype or "error").strip()
             if self._auth_failed or looks_like_auth_failure(text):

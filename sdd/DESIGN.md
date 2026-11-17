@@ -53,7 +53,7 @@ flowchart TD
 - **Claude service:** The model behind Claude Code.
 - **GitHub:** The remote of the repositories in the workspaces.
 - **Vault:** The secrets: the repository `vault-claude_server` (VAULT). See [maya/tools/auth](https://github.com/npstash/maya-agent-kit/blob/main/tools/auth/README.md).
-- **Workspaces:** The host folder that holds the workspace folders of the sessions (section 9.5).
+- **Workspaces:** The host folder that holds the workspace folders of the sessions (section 9.4).
 - **Docker engine:** Starts and restarts the container with the restart policy of the Compose file.
 
 ## 4. Containers (C4 level 2)
@@ -142,32 +142,11 @@ flowchart TD
 | `sysinfo` | Uptime, free memory, and the version for the start line and the status. |
 | `dependencies` | Finds maya-agent-kit, the vault and the Agent Broker with `dependencies.txt`. It is an unchanged copy of the reference code of maya-agent-kit (rule submodule-dependencies). |
 
-Session rules of the Claude server:
-
-- The tag of a Claude chat is JSON with these fields: `client` (the client ID or `null`), `session` (the session ID of the agent API), `created_at` (UTC, ISO 8601). The optional fields `model` and `effort` are a string or `null`. `null` means the default of the configuration. A tag in another format counts as no tag. A tag without `model` and `effort` is valid. The server writes its tag over a tag in another format.
-- A new session is only in memory until its first command gives a Claude session ID. Then the server writes the tag. A restart before the first command loses the session. The clients get `404`.
-- A Claude chat with no valid tag has its Claude session ID as its session ID. Its client is `null`. At its first command through the API, the server writes the tag with this ID and `client: null`.
-- After `/clear` or a failed resume, the new Claude chat gets the tag. The server clears the tag of the old chat. It does not delete the old chat. The old chat becomes a session of its own with no tag, as in the rule above.
-- The SDK reads a tag only in the last 64 KB of a chat file. The catalogue can fail to find a session ID in a get, a stream, a command or a delete. Then the server reads the whole file of each chat with no tag under WORKSPACE_ROOT (`/workspaces`). It looks for a tag line with this ID. If it finds one, the server binds the session again and writes the tag at the end of the file. `GET /sessions` does not search the whole files.
-- The `title` of a session is the custom title of the Claude chat. If the chat has none, it is the summary of the SDK. A session that is only in memory has the `title` `null`.
-- `created_at` comes from the tag. For a session that is only in memory, it is the creation time. `last_modified` is the time of the current Claude chat.
-- The server does not list a Claude chat with a `cwd` outside WORKSPACE_ROOT (`/workspaces`). Its ID gives `404`.
-- A workspace is one folder directly under WORKSPACE_ROOT (`/workspaces`). `x`, `/x` and `./x` mean `<root>/x`. `/` and `.` mean the root. A nested path, a symbolic link and a path outside the root give `400`. `force` makes the one missing folder.
-- WORKSPACE_ROOT (`/workspaces`) can be invalid at the start. It is invalid if it is missing, inside the clone of the system, or a submodule. Then the server starts and logs an ERROR, which also goes to the agent stream. Each `POST /sessions` gives `404` `workspace_not_found` with the reason. `GET /status` and the configuration routes work.
-- Each session keeps its own model and effort in its tag. A process start uses the values of the tag, else the configuration (CLAUDE_MODEL (`opus`), CLAUDE_EFFORT (`medium`)). `/model` and `/effort` in a session change that session and the default of the configuration. No other session changes.
-- The reply language of each session stays in memory for the life of the server. A process start and a failed resume do not reset it. A session gets DEFAULT_LANGUAGE (`en`) at its first process after the start of the server. `/clear` resets the language to DEFAULT_LANGUAGE (`en`).
-- The server checks the schema of the Agent Broker before it starts. If the schema is missing, the server logs an ERROR that names `setup.sh` and ends with exit code 1.
-- A session with no process has the state `idle`. The state `stopped` occurs only after the watchdog gives up (more than CLAUDE_MAX_RESTARTS (3) failures in CLAUDE_RESTART_WINDOW (10 min)). In `stopped`, only a new command starts the process, with a fresh failure count. A stream gets `stopped` and starts nothing.
-- A crash of a process that no stream and no command uses causes no restart and no notice. The session becomes `idle` with no process. The next stream or command resumes it.
-- The number of open processes has no limit.
-- `POST /sessions/{id}/interrupt` with no running command or no process does nothing. It gives `200` `SessionResult` with the current state and starts no process.
-- The agent stream carries `log` events and server `lifecycle` notices only. At shutdown, it gets "Claude server stops.".
-
 ## 6. Interfaces
 
 ### 6.1 Container interfaces
 
-**Agent API.** The Claude server implements the agent API of the Agent Broker ([DESIGN of the Agent Broker][broker], section 6.2). HTTP on `127.0.0.1`, port SERVER_PORT (38444). No TLS and no authentication. The messages are in `messages.schema.json` of the Agent Broker (its section 8.2). What the Claude server does:
+**Agent API.** The Claude server implements the agent API of the Agent Broker ([DESIGN of the Agent Broker][broker], section 6.1.2). HTTP on `127.0.0.1`, port SERVER_PORT (38444). No TLS and no authentication. The messages are in `messages.schema.json` of the Agent Broker (its section 8.2). What the Claude server does:
 
 | Operation | Claude server |
 | --- | --- |
@@ -184,6 +163,33 @@ Session rules of the Claude server:
 
 - The Claude server has no operation that restarts it. The Agent Broker restarts its container `claude_code_server` through Docker.
 - The Claude server makes the session ID of the agent API itself at the creation of a session. It is not a Claude session ID. The exception is a Claude chat with no valid tag (section 5). The session ID does not change during the life of the session. `/clear` or a failed resume gives a new Claude session ID. The server then writes the tag of the new Claude session (section 5). It clears the tag of the old one.
+
+**Behaviour.** The server follows the session states and the failures of the agent API ([DESIGN of the Agent Broker][broker], section 6.1.1). It adds the behaviour below, which the agent API leaves open. Flows 7.2, 7.3 and 7.6 give the details of a crash, a silence restart and a command.
+
+- A new session is only in memory until its first command gives a Claude session ID. Then the server writes the tag. A restart before the first command loses the session. The clients get `404`.
+- A Claude chat with no valid tag has its Claude session ID as its session ID. Its client is `null`. At its first command through the API, the server writes the tag with this ID and `client: null`.
+- After `/clear` or a failed resume, the new Claude chat gets the tag. The server clears the tag of the old chat. It does not delete the old chat. The old chat becomes a session of its own with no tag, as in the rule above.
+- The SDK reads a tag only in the last 64 KB of a chat file. The catalogue can fail to find a session ID in a get, a stream, a command or a delete. Then the server reads the whole file of each chat with no tag under WORKSPACE_ROOT (`/workspaces`). It looks for a tag line with this ID. If it finds one, the server binds the session again and writes the tag at the end of the file. `GET /sessions` does not search the whole files.
+- The `title` of a session is the custom title of the Claude chat. If the chat has none, it is the summary of the SDK. A session that is only in memory has the `title` `null`.
+- `created_at` comes from the tag. For a session that is only in memory, it is the creation time. `last_modified` is the time of the current Claude chat.
+- The server does not list a Claude chat with a `cwd` outside WORKSPACE_ROOT (`/workspaces`). Its ID gives `404`.
+- WORKSPACE_ROOT (`/workspaces`) can be invalid at the start. It is invalid if it is missing, inside the clone of the system, or a submodule. Then the server starts and logs an ERROR, which also goes to the agent stream. Each `POST /sessions` gives `404` `workspace_not_found` with the reason. `GET /status` and the configuration routes work.
+- Each session keeps its own model and effort in its tag. A process start uses the values of the tag, else the configuration (CLAUDE_MODEL (`opus`), CLAUDE_EFFORT (`medium`)). `/model` and `/effort` in a session change that session and the default of the configuration. No other session changes.
+- The reply language of each session stays in memory for the life of the server. A process start and a failed resume do not reset it. A session gets DEFAULT_LANGUAGE (`en`) at its first process after the start of the server. `/clear` resets the language to DEFAULT_LANGUAGE (`en`).
+- The server checks the schema of the Agent Broker before it starts. If the schema is missing, the server logs an ERROR that names `setup.sh` and ends with exit code 1.
+- A session with no process has the state `idle`. The state `stopped` occurs only after the watchdog gives up (more than CLAUDE_MAX_RESTARTS (3) failures in CLAUDE_RESTART_WINDOW (10 min), section 7.2). A new command in `stopped` starts with a fresh failure count.
+- A crash of a process that no stream and no command uses causes no restart and no notice. The session becomes `idle` with no process. The next stream or command resumes it.
+- The number of open processes has no limit.
+- The agent stream carries `log` events and server `lifecycle` notices only. At shutdown, it gets "Claude server stops.".
+
+**Configuration.** `GET /config` and `PUT /config/{key}` work on the files of section 8.3. When a change applies:
+
+- A change by hand applies after a restart of the container.
+- A change from `PUT /config/{key}` applies at once, except for `listen.*`, `credentials.*`, `claude.permission_mode` and `server.workspace_root`. The process keeps the start values of these keys until it restarts.
+- A change of `claude.model` or `claude.effort` by `PUT /config/{key}` changes only the default for new sessions. It does not change the process of an open session. A session with `null` in its tag uses the new default at its next process start. `/model` and `/effort` in a session change that session (its tag) and the default.
+- `claude.git_credentials` applies at the next git operation: the helper reads the configuration file each time. It gets the vault home from the start of the server.
+- `language.default` applies to a session at its first process after the start of the server, and at `/clear`.
+- EXTRA_APT_PACKAGES comes from the file `.env` in the project folder (not committed). Docker Compose reads it.
 
 **Command line.** `run.sh test` runs the tests in a venv. CI uses it.
 
@@ -344,6 +350,18 @@ sequenceDiagram
 - An authentication failure gives `command_failed` with the text "Claude login expired". The server does not check the token before.
 - A result with no open command is logged and not sent.
 
+How the server sees the end of a command:
+
+| Condition | What Claude Code reports | Server action |
+| --- | --- | --- |
+| Normal end | `ResultMessage`, subtype `success` | `reply` |
+| Usage limit or spend limit | Error result, e.g. "You've hit your session limit · resets 3:45pm" | `notice` `command_failed` |
+| Authentication failure, low credit, context too long, failed compaction | Error result | `notice` `command_failed` |
+| API errors (5xx, 529, timeouts) | Up to 10 retries with back-off, each a `system` event `api_retry`, then an error result | `status` while it retries, then `notice` `command_failed` |
+| Connection lost during a response | Up to 3 automatic continuations, then an incomplete result | `reply` or `notice` `command_failed` |
+| Interrupt | Result with `terminal_reason` `aborted_streaming` or `aborted_tools` | `notice` `command_dropped` |
+| Process ends | `ProcessError` or `ResultError` | Watchdog (section 7.2) |
+
 ## 8. Data model
 
 ### 8.1 State of the Claude server
@@ -358,29 +376,19 @@ sequenceDiagram
 
 The server keeps no status or notice events. It keeps no file of its own.
 
+- The tag of a Claude chat is JSON with these fields: `client` (the client ID or `null`), `session` (the session ID of the agent API), `created_at` (UTC, ISO 8601). The optional fields `model` and `effort` are a string or `null`. `null` means the default of the configuration. A tag in another format counts as no tag. A tag without `model` and `effort` is valid. The server writes its tag over a tag in another format.
+
 ### 8.2 Message schemas
 
 The Agent Broker owns the message schema: `messages.schema.json` ([DESIGN of the Agent Broker][broker], section 8.2). This project keeps no copy. The server reads the file from the folder of the Agent Broker that `dependencies.txt` gives. A message that does not agree with its schema is an error.
 
-Notice kinds that the Claude server sends:
+Notice kinds that the Claude server sends, as the agent API defines them ([DESIGN of the Agent Broker][broker], section 6.1.1, "Failures"):
 
 | Kind | Meaning |
 | --- | --- |
-| `lifecycle` | The Claude session started, was resumed, is new, stopped, crashed, or was interrupted. |
+| `lifecycle` | The Claude session started, was resumed, is new, crashed, or stopped. |
 | `command_failed` | A command ended with an error result. `text` holds the error text of Claude Code. |
-| `command_dropped` | The silence check ends the process of the session. The open command is dropped. |
-
-How the server sees the end of a command:
-
-| Condition | What Claude Code reports | Server action |
-| --- | --- | --- |
-| Normal end | `ResultMessage`, subtype `success` | `reply` |
-| Usage limit or spend limit | Error result, e.g. "You've hit your session limit · resets 3:45pm" | `notice` `command_failed` |
-| Authentication failure, low credit, context too long, failed compaction | Error result | `notice` `command_failed` |
-| API errors (5xx, 529, timeouts) | Up to 10 retries with back-off, each a `system` event `api_retry`, then an error result | `status` while it retries, then `notice` `command_failed` |
-| Connection lost during a response | Up to 3 automatic continuations, then an incomplete result | `reply` or `notice` `command_failed` |
-| Interrupt | Result with `terminal_reason` `aborted_streaming` or `aborted_tools` | `notice` `lifecycle` |
-| Process ends | `ProcessError` or `ResultError` | Watchdog (7.4) |
+| `command_dropped` | An interrupt, or the silence check ends the process of the session. The open command is dropped. |
 
 ### 8.3 Configuration files
 
@@ -400,15 +408,6 @@ At start, the local values replace the defaults of the same keys. A local key th
 | `watchdog` | HEARTBEAT (60 s), CLAUDE_RESTART_BACKOFF (1, 5, 30 s), CLAUDE_MAX_RESTARTS (3) |
 | `logging` | SERVER_LOG_LEVEL (ERROR) of each component. It selects the lines that go to the agent stream. |
 | `credentials` | VAULT and the vault entry of each secret |
-
-When a change applies:
-
-- A change by hand applies after a restart of the container.
-- A change from `PUT /config/{key}` applies at once, except for `listen.*`, `credentials.*`, `claude.permission_mode` and `server.workspace_root`. The process keeps the start values of these keys until it restarts.
-- A change of `claude.model` or `claude.effort` by `PUT /config/{key}` changes only the default for new sessions. It does not change the process of an open session. A session with `null` in its tag uses the new default at its next process start. `/model` and `/effort` in a session change that session (its tag) and the default.
-- `claude.git_credentials` applies at the next git operation: the helper reads the configuration file each time. It gets the vault home from the start of the server.
-- `language.default` applies to a session at its first process after the start of the server, and at `/clear`.
-- EXTRA_APT_PACKAGES comes from the file `.env` in the project folder (not committed). Docker Compose reads it.
 
 ### 8.4 Vault entries
 
@@ -432,7 +431,7 @@ All local files are in the gitignored `.local_assets/` of the project. This fold
 | `config/local.yaml` | The local configuration values (section 8.3) |
 | `logs/` | Log files with all levels (LOG_FILE_SIZE (5 MB), LOG_FILE_COUNT (5 files)) |
 | `home/` | The home folder of Claude Code in the container: its sessions and settings |
-| `build/` | The build context of the last image (section 9.5) |
+| `build/` | The build context of the last image (section 9.4) |
 
 ## 9. Deployment
 
@@ -466,22 +465,7 @@ The target machine is nuc15: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, U
 - The project finds maya-agent-kit, the vault and the Agent Broker through `dependencies.txt` (rule submodule-dependencies of maya-agent-kit).
 - The Agent Broker is a direct dependency: the server implements its agent API. The server does not call the broker.
 
-### 9.4 Tests
-
-- CI (GitHub Actions of the repository gustaw_claude_server) runs `run.sh test`. It uses a fake SDK client, a fake session store and fake secrets. mypy strict runs as a test.
-- A contract test runs the `agent_api` provider of the Agent Broker against the server.
-- The repository of the Agent Broker is private. CI cannot check it out. The tests that need the schema or the provider fail in CI.
-- A test that needs an element of the target environment has the pytest mark `target`. `run.sh test` and CI do not run these tests.
-- Each such test also has a mark `target_<element>` for each element that it needs. A test can need more than one element.
-
-| Mark | Element | Tests |
-| --- | --- | --- |
-| `target_claude` | The real Claude Code, with the token of the vault | The tests with the real Claude Code |
-
-- `run.sh test -m target` runs the tests with the mark `target`. `-m target_<element>` selects the tests of one element.
-- A test covers only this project and its direct dependencies: the Agent Broker, the Claude Agent SDK and Claude Code.
-
-### 9.5 Images
+### 9.4 Images
 
 - `update.sh` builds the image from the clone of the host (`docker compose build`). The build context is `.local_assets/build/` of the project. It holds `git archive` of the current commit of the project and of `maya/tools/auth`. It also holds the schema file of the Agent Broker. Thus the image holds only committed code.
 - The image has the layout of the workspace: `/workspace/projects/gustaw/gustaw_claude_server/`, `/workspace/maya/tools/auth/`, `/workspace/projects/gustaw/gustaw_agent_broker/` (only the schema), `/workspace/vaults/vault-claude_server/` (mounted). The server finds them with `dependencies.txt`, in the clone and in the image.

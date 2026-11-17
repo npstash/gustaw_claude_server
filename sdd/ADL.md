@@ -125,3 +125,4 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261117-10 Nestor 4c2ed2b33bf5 The Claude server has its own vault vault-claude_server; the Claude Code token moves there from vault-voice_code
 - 20261117-11 Nestor 4c2ed2b33bf5 gustaw_claude_server has no components and does not copy common of voice_code; it implements each function that it needs and uses common only as a reference
 - 20261117-13 Nestor 4c2ed2b33bf5 The move of the Claude server is step 3 of the implementation, before the agent client of the voice client
+- 20261117-13 Opus-5.5 d7de01a720de An interrupted command gives command_dropped and not lifecycle, as the agent API of the Agent Broker defines
