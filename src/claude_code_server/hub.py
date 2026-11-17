@@ -15,8 +15,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from voice_code_common import logs, messages
-from voice_code_common.jsontypes import JsonObject
+from . import logs, messages
+from .jsontypes import JsonObject
 
 QUEUE_SIZE = 1000
 DEFAULT_STATE = "idle"

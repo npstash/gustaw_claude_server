@@ -37,6 +37,6 @@ logging:
     watchdog: ERROR
 
 credentials:
-  vault: vault-voice_code            # the name of the vault; dependencies.txt finds it
+  vault: vault-claude_server         # the name of the vault; dependencies.txt finds it
   secrets:
     claude_code_token: {entry: "Claude Code voice_code 01", key: token}

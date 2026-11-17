@@ -17,13 +17,13 @@ from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, ResultMessage
 
 from claude_code_server import workspace as workspace_module
 from claude_code_server.catalogue import Catalogue, ChatStoreError, decode_tag
-from voice_code_common import vault
+from claude_code_server import vault
 
 from fake_store import T0, FakeChatStore
 from test_session import Rig, run, settle
 
 COMPONENT = Path(__file__).resolve().parents[1]
-VAULT = "vault-voice_code"
+VAULT = "vault-claude_server"
 SYSTEM = "Claude Code voice_code 01"
 TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"
 # Credentials of the environment that Claude Code uses before the OAuth token of the vault.

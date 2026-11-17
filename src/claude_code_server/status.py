@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import PurePath
 
-from voice_code_common.jsontypes import JsonObject, JsonValue
+from .jsontypes import JsonObject, JsonValue
 
 CUT_WORDS = 6
 

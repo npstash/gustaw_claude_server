@@ -27,8 +27,8 @@ from claude_code_server.session import claude_env, looks_like_auth_failure
 from claude_code_server.status import StatusTracker, approval_line, describe_tool
 from fake_store import FakeChatStore
 from helpers import Behaviour, Event, FakeClient, Harness, Reply, answer_with, field, init, result
-from voice_code_common import logs, messages
-from voice_code_common.jsontypes import JsonObject, JsonValue
+from claude_code_server import logs, messages
+from claude_code_server.jsontypes import JsonObject, JsonValue
 
 
 def run[T](coro: Coroutine[object, object, T]) -> T:
@@ -691,7 +691,7 @@ class RecordingAgentEvents:
 
 
 def log_record(msg: str, level: int = logging.ERROR) -> logging.LogRecord:
-    return logging.LogRecord("voice_code.api", level, __file__, 1, msg, None, None)
+    return logging.LogRecord("claude_server.api", level, __file__, 1, msg, None, None)
 
 
 def test_log_forwarding_limit() -> None:
@@ -803,7 +803,7 @@ def test_configuration_api(tmp_path: Path) -> None:
             out["languages"] = check("ConfigSetResult", await h.call("PUT", "/config/language.supported",
                                                                      {"value": ["en"]}))
             out["after"] = await h.call("GET", "/config/listen.port")
-            return out, logging.getLogger("voice_code.api").level, h.config.path.read_text(encoding="utf-8")
+            return out, logging.getLogger("claude_server.api").level, h.config.path.read_text(encoding="utf-8")
 
     out, level, text_now = run(scenario())
     values = out["all"][1]["values"]
@@ -985,8 +985,8 @@ def test_claude_env() -> None:
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
     assert env["GIT_CONFIG_COUNT"] == "2" and env["GIT_CONFIG_VALUE_0"] == ""
     assert env["GIT_CONFIG_VALUE_1"].startswith('!"/usr/bin/python3" "')
-    assert "VOICE_CODE_VAULT_HOME" not in env
-    assert claude_env("tok", Path("/h.py"), "py", Path("/vault"))["VOICE_CODE_VAULT_HOME"] == str(Path("/vault"))
+    assert "CLAUDE_SERVER_VAULT_HOME" not in env
+    assert claude_env("tok", Path("/h.py"), "py", Path("/vault"))["CLAUDE_SERVER_VAULT_HOME"] == str(Path("/vault"))
 
 
 def test_git_credential_helper(tmp_path: Path) -> None:

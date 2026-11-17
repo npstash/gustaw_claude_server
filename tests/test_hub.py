@@ -9,7 +9,7 @@ from collections.abc import Callable, Coroutine
 import pytest
 
 from claude_code_server.hub import AgentEvents, EventHub, SessionEvents, StreamSource, Subscriber
-from voice_code_common import messages
+from claude_code_server import messages
 
 S1 = "11111111-1111-4111-8111-111111111111"
 S2 = "22222222-2222-4222-8222-222222222222"
@@ -281,7 +281,7 @@ def test_queue_full_ends_stream_and_warns(caplog: pytest.LogCaptureFixture) -> N
     slow, fast = hub.subscribe(S1), hub.subscribe(S1)
     drain(fast)  # slow keeps its state event; fast has room
     fast_seen: list[str] = []
-    logger = logging.getLogger("voice_code")
+    logger = logging.getLogger("claude_server")
     old = logger.propagate
     logger.propagate = True
     try:
@@ -367,7 +367,7 @@ class ToAgentStream(logging.Handler):
 def test_warning_that_fills_an_agent_stream_gives_a_second_warning() -> None:
     hub, _ = make(queue_size=2)
     handler = ToAgentStream(hub)
-    logger = logging.getLogger("voice_code")
+    logger = logging.getLogger("claude_server")
     logger.addHandler(handler)
     try:
         slow_agent, agent = hub.subscribe_agent(), hub.subscribe_agent()
@@ -392,7 +392,7 @@ def test_warning_that_fills_an_agent_stream_gives_a_second_warning() -> None:
 def test_listener_exception_is_logged_as_error() -> None:
     hub, _ = make()
     handler = ToAgentStream(hub)
-    logger = logging.getLogger("voice_code")
+    logger = logging.getLogger("claude_server")
     logger.addHandler(handler)
 
     def bad(session_id: str, count: int) -> None:

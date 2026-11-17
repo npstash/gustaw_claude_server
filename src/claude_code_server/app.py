@@ -15,10 +15,10 @@ from pathlib import Path
 from aiohttp import web
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
 
-from voice_code_common import config as cfg
-from voice_code_common import gitinfo, logs, messages, vault
-from voice_code_common.config import as_str, as_str_list
-from voice_code_common.jsontypes import JsonValue
+from . import config as cfg
+from . import logs, messages, sysinfo, vault
+from .config import as_str, as_str_list
+from .jsontypes import JsonValue
 
 from . import settings
 from .api import Api
@@ -119,7 +119,7 @@ class Server:
         self.config = config
         self.values = cfg.StartValues(config, settings.applies_at_restart)
         self.secrets = secrets
-        self.version = gitinfo.version(git_folder)
+        self.version = sysinfo.version(git_folder)
         self._vault_home = vault_home if vault_home is not None else self._find_vault_home
         self._detector_factory = detector_factory
         self.hub = EventHub(lambda: config.get_float("server.reply_replay_s"))
@@ -141,7 +141,7 @@ class Server:
         return claude_env(self.secrets.get("claude_code_token"), HELPER, sys.executable, self._vault_home())
 
     def uptime_s(self) -> int:
-        return gitinfo.uptime_s()
+        return sysinfo.uptime_s()
 
     def applies_at_restart(self, key: str) -> bool:
         return settings.applies_at_restart(key)
@@ -190,7 +190,7 @@ class Server:
                 log.error("POST /sessions answers 404 workspace_not_found: %s", self.catalogue.root_error)
             tasks.append(asyncio.create_task(self.sessions.silence_check()))
             tasks.append(asyncio.create_task(self.sessions.heartbeat(
-                lambda: f"free memory {gitinfo.free_memory_mb()} MB")))
+                lambda: f"free memory {sysinfo.free_memory_mb()} MB")))
             return await self._exit
         finally:
             self.hub.agent_notice("lifecycle", "Claude server stops.")
@@ -222,7 +222,7 @@ def main() -> int:
         return 1
     logs.setup(conf.get_str_map("logging.levels"), settings.LOG_FILE, settings.COMPONENTS)
     messages.set_start(settings.PROJECT)
-    log.info("Claude server starts, version %s", gitinfo.version(settings.PROJECT))
+    log.info("Claude server starts, version %s", sysinfo.version(settings.PROJECT))
     try:
         messages.schema()       # each message check needs it (decision G5a)
     except (ValueError, OSError) as exc:    # also SchemaNotFoundError and a JSON error

@@ -31,9 +31,9 @@ from claude_agent_sdk import (
     ToolUseBlock,
 )
 
-from voice_code_common import logs
-from voice_code_common.config import as_float, as_int, as_list, as_str
-from voice_code_common.jsontypes import JsonObject, JsonValue
+from . import logs
+from .config import as_float, as_int, as_list, as_str
+from .jsontypes import JsonObject, JsonValue
 
 from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError, SessionState, SettingName
 from .hub import SessionEvents

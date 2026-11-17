@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from voice_code_common import config as cfg
-from voice_code_common.jsontypes import JsonValue
+from . import config as cfg
+from .jsontypes import JsonValue
 
 PROJECT = Path(__file__).resolve().parents[2]
 CONFIG_FILE = PROJECT / "config" / "config.yaml"
@@ -85,7 +85,3 @@ def applies_at_restart(key: str) -> bool:
         p.startswith(key + ".") or (key.startswith(p) if p.endswith(".") else key == p)
         for p in RESTART_PREFIXES)
 
-
-def resolve(value: str) -> Path:
-    from voice_code_common.vault import resolve_path
-    return resolve_path(PROJECT, value)

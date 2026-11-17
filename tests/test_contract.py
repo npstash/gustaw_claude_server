@@ -20,8 +20,8 @@ from claude_agent_sdk import Message
 from claude_code_server import workspace as workspace_module
 from fake_sdk import Behaviour, FakeClient, init, result
 from helpers import Harness
-from voice_code_common import dependencies
-from voice_code_common.jsontypes import JsonObject, JsonValue
+from claude_code_server import dependencies
+from claude_code_server.jsontypes import JsonObject, JsonValue
 
 BROKER_PACKAGES = (("components/client/src", "agent_broker_client"),
                    ("components/broker_service/src", "agent_broker_service"))

@@ -1,0 +1,35 @@
+# Docker Compose of the Claude server (DESIGN.md, section 9.5).
+# update.sh builds the image and runs this file. It sets these variables:
+#   CLAUDE_SERVER_VAULT   the folder of vault-claude_server on the host (found with dependencies.txt)
+#   HOST_UID, HOST_GID    the user of the clone on the host
+#   CLAUDE_SERVER_COMMIT, CLAUDE_SERVER_COMMIT_DATE, CLAUDE_SERVER_COMMIT_SUBJECT   the commit of the image
+# The file .env of this folder gives the optional EXTRA_APT_PACKAGES.
+# The server uses the host network. Its port is SERVER_PORT (default 38444). The Agent Broker restarts
+# the container by its name.
+name: claude_server
+
+services:
+  server:
+    container_name: claude_code_server
+    image: claude-code-server:latest
+    build:
+      context: .local_assets/build
+      dockerfile: workspace/projects/gustaw/gustaw_claude_server/Dockerfile
+      args:
+        CLAUDE_SERVER_COMMIT: ${CLAUDE_SERVER_COMMIT:-unknown}
+        CLAUDE_SERVER_COMMIT_DATE: ${CLAUDE_SERVER_COMMIT_DATE:-}
+        CLAUDE_SERVER_COMMIT_SUBJECT: ${CLAUDE_SERVER_COMMIT_SUBJECT:-}
+        EXTRA_APT_PACKAGES: ${EXTRA_APT_PACKAGES:-}
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+    user: "${HOST_UID:?run update.sh}:${HOST_GID:?run update.sh}"
+    environment:
+      HOME: /workspace/projects/gustaw/gustaw_claude_server/.local_assets/home
+    volumes:
+      - ./.local_assets:/workspace/projects/gustaw/gustaw_claude_server/.local_assets
+      # Read-write: the vault tool writes the access log of the vault.
+      - ${CLAUDE_SERVER_VAULT:?run update.sh}:/workspace/vaults/vault-claude_server
+      # The workspaces of Claude Code: the folder claude-code next to the folder of the workspace repository.
+      - ../../../../claude-code:/workspaces

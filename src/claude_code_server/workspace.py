@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 from pathlib import Path, PurePosixPath
 
-from voice_code_common.dependencies import DependencyError, repo_root
+from .dependencies import DependencyError, repo_root
 
 ROOT_NAME = "."     # the relative form of the root itself
 

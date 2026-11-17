@@ -37,7 +37,7 @@ from claude_code_server.workspace import (
     resolve,
     system_root,
 )
-from voice_code_common import messages
+from claude_code_server import messages
 
 from fake_store import T0, FakeChatStore
 
@@ -129,8 +129,8 @@ def test_root_in_a_repository_or_worktree(tmp_path: Path) -> None:
 
 def test_system_root_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The image has no .git. The file dependencies.txt marks the folder of the system."""
-    system = tmp_path / "image" / "projects" / "voice_code"
-    source = system / "components" / "claude_code_server" / "src"
+    system = tmp_path / "image" / "projects" / "gustaw" / "gustaw_claude_server"
+    source = system / "src"
     source.mkdir(parents=True)
     (system / "dependencies.txt").write_text("")
     assert system_root(source) == system
@@ -144,7 +144,7 @@ def test_system_root_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 def test_own_clone_is_the_clone_of_this_file() -> None:
     clone = system_root(Path(workspace_module.__file__).resolve().parent)
-    assert clone is not None and (clone / "components" / "claude_code_server").is_dir()
+    assert clone is not None and (clone / "src" / "claude_code_server").is_dir()
 
 
 # ---------------------------------------------------------------------------

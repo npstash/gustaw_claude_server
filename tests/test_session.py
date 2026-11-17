@@ -16,8 +16,8 @@ from claude_code_server.hub import EventHub, Item, Subscriber
 from claude_code_server.process import NOTICE_CRASHED, NOTICE_GAVE_UP, NOTICE_INTERRUPTED, NOTICE_NEW, NOTICE_RESUMED
 from claude_code_server.catalogue import ChatStoreError
 from claude_code_server.session import Busy, SessionManager, Sessions, claude_env
-from voice_code_common import logs, messages
-from voice_code_common.jsontypes import JsonObject, JsonValue
+from claude_code_server import logs, messages
+from claude_code_server.jsontypes import JsonObject, JsonValue
 
 from fake_sdk import UNKNOWN_SESSION, Behaviour, FakeClient, init, result
 from fake_store import T0, FakeChatStore

@@ -1,1 +1,1 @@
-"""The Claude server of Voice Code (DESIGN.md, section 5.1)."""
+"""The Claude server: the agent for Claude Code behind the Agent Broker (DESIGN.md)."""

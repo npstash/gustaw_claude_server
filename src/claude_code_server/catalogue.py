@@ -20,8 +20,8 @@ from claude_agent_sdk import SDKSessionInfo, delete_session, get_session_info, l
 from claude_agent_sdk._internal.session_mutations import _find_session_file
 from claude_agent_sdk._internal.sessions import _get_projects_dir
 
-from voice_code_common import logs
-from voice_code_common.jsontypes import JsonObject, JsonValue
+from . import logs
+from .jsontypes import JsonObject, JsonValue
 
 from .workspace import WorkspaceNotFoundError, WorkspaceRootError, check_root, relative, resolve
 

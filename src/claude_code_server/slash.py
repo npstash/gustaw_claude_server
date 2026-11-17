@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from collections.abc import Sequence
 
-from voice_code_common.jsontypes import JsonValue
+from .jsontypes import JsonValue
 
 PREFIX = "claude"
 NAME = re.compile(r"/?([A-Za-z0-9_:.-]+)")

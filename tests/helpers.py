@@ -10,15 +10,14 @@ from pathlib import Path
 import aiohttp
 from claude_agent_sdk import Message
 
-from claude_code_server import settings
+from claude_code_server import messages, settings
 from claude_code_server.app import Server
 from claude_code_server.hub import Subscriber
 from claude_code_server.language import Detect
 from fake_sdk import Behaviour, FakeClient, init, result, text, tool  # noqa: F401 - names of the tests
+from claude_code_server.jsontypes import JsonObject, JsonValue
+from doubles import FakeSecrets, read_events
 from fake_store import FakeChatStore
-from voice_code_common import messages, sse
-from voice_code_common.jsontypes import JsonObject, JsonValue
-from voice_code_common.vault import FakeSecrets
 
 CONFIG = """\
 listen:
@@ -49,7 +48,7 @@ logging:
     claude_session: INFO
     watchdog: INFO
 credentials:
-  vault: vault-voice_code
+  vault: vault-claude_server
   secrets:
     claude_code_token: {{entry: "Claude Code voice_code 01", key: token}}
 """
@@ -101,7 +100,7 @@ class Stream:
                     ready.set()
                     if resp.status != 200:
                         return
-                    async for name, body in sse.read_events(resp.content):
+                    async for name, body in read_events(resp.content):
                         if not isinstance(body, dict):
                             raise AssertionError(f"the event {name} has no object")
                         messages.validate_event(name, body)

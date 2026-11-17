@@ -13,9 +13,9 @@ from typing import Protocol
 
 from aiohttp import web
 
-from voice_code_common import config as cfg
-from voice_code_common import logs, messages, sse
-from voice_code_common.jsontypes import JsonObject, JsonValue
+from . import config as cfg
+from . import logs, messages, sse
+from .jsontypes import JsonObject, JsonValue
 
 from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError
 from .hub import StreamSource, Subscriber

@@ -17,8 +17,8 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from claude_code_server import settings  # noqa: E402
-from voice_code_common.config import ConfigFile, StartValues  # noqa: E402
-from voice_code_common import logs, vault  # noqa: E402
+from .config import ConfigFile, StartValues  # noqa: E402
+from . import logs, vault  # noqa: E402
 
 
 def read_request(stream: Iterable[str]) -> dict[str, str]:
@@ -48,7 +48,7 @@ def answer(operation: str, stdin: Iterable[str] = sys.stdin, stdout: TextIO = sy
         else:
             credstore = vault.load_credstore(vault.vault_tool(settings.PROJECT))
             # The vault home from the start of the server: credentials.* applies at restart.
-            home = os.environ.get("VOICE_CODE_VAULT_HOME") or vault.find(
+            home = os.environ.get("CLAUDE_SERVER_VAULT_HOME") or vault.find(
                 conf.get_str("credentials.vault"), settings.PROJECT)
             credential = credstore.get_credential(entry, vault_home=home)
             token = credential.secrets().get(key, "")

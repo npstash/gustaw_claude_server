@@ -1,12 +1,11 @@
 # Image of the Claude server (DESIGN.md, section 9.5).
-# The build context is .local_assets/build/ of this component, in the layout of the workspace.
-# The launcher fills it with git archive of voice_code and of maya/tools/auth.
-# It also adds the schema file of the Agent Broker.
+# The build context is .local_assets/build/ of the project, in the layout of the workspace.
+# update.sh fills it with git archive of this project and of maya/tools/auth, and the schema file of the Agent Broker.
 FROM ubuntu:26.04
 
-ARG VOICE_CODE_COMMIT=unknown
-ARG VOICE_CODE_COMMIT_DATE=
-ARG VOICE_CODE_COMMIT_SUBJECT=
+ARG CLAUDE_SERVER_COMMIT=unknown
+ARG CLAUDE_SERVER_COMMIT_DATE=
+ARG CLAUDE_SERVER_COMMIT_SUBJECT=
 ARG EXTRA_APT_PACKAGES=""
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
@@ -20,17 +19,17 @@ RUN apt-get update \
         nodejs npm build-essential curl ripgrep jq ${EXTRA_APT_PACKAGES} \
     && rm -rf /var/lib/apt/lists/*
 
-COPY workspace/projects/voice_code/components/claude_code_server/requirements.txt /tmp/requirements-server.txt
-COPY workspace/projects/voice_code/components/common /workspace/projects/voice_code/components/common
+# The pinned packages first: Docker reuses this layer while requirements.txt does not change.
+COPY workspace/projects/gustaw/gustaw_claude_server/requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/venv \
-    && grep -v '^-e ' /tmp/requirements-server.txt > /tmp/pins.txt \
-    && pip install -r /tmp/pins.txt /workspace/projects/voice_code/components/common
+    && grep -v '^-e ' /tmp/requirements.txt > /tmp/pins.txt \
+    && pip install -r /tmp/pins.txt
 
 COPY workspace /workspace
-WORKDIR /workspace/projects/voice_code/components/claude_code_server
+WORKDIR /workspace/projects/gustaw/gustaw_claude_server
 RUN pip install -r requirements.txt -r requirements-dev.txt
 
-ENV VOICE_CODE_COMMIT=${VOICE_CODE_COMMIT}
-ENV VOICE_CODE_COMMIT_DATE="${VOICE_CODE_COMMIT_DATE}" \
-    VOICE_CODE_COMMIT_SUBJECT="${VOICE_CODE_COMMIT_SUBJECT}"
+ENV CLAUDE_SERVER_COMMIT=${CLAUDE_SERVER_COMMIT}
+ENV CLAUDE_SERVER_COMMIT_DATE="${CLAUDE_SERVER_COMMIT_DATE}" \
+    CLAUDE_SERVER_COMMIT_SUBJECT="${CLAUDE_SERVER_COMMIT_SUBJECT}"
 ENTRYPOINT ["python", "-m", "claude_code_server"]

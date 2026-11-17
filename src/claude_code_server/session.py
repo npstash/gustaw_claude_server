@@ -15,9 +15,9 @@ from typing import Protocol
 
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
 
-from voice_code_common import logs
-from voice_code_common.config import as_float
-from voice_code_common.jsontypes import JsonValue
+from . import logs
+from .config import as_float
+from .jsontypes import JsonValue
 
 from .catalogue import SessionCatalogue, SessionNotFoundError, SessionState
 from .hub import SessionEvents
@@ -36,7 +36,7 @@ __all__ = ["AgentClient", "Busy", "SessionManager", "Sessions", "claude_env", "l
 log = logs.get("claude_session")
 watchdog_log = logs.get("watchdog")
 
-VAULT_HOME_ENV = "VOICE_CODE_VAULT_HOME"
+VAULT_HOME_ENV = "CLAUDE_SERVER_VAULT_HOME"
 SILENCE_STEP_S = 5.0        # the longest time between two silence checks
 
 
@@ -275,7 +275,7 @@ def claude_env(token: str, helper: Path | None, python: str, vault_home: Path | 
 
     GIT_CONFIG_* sets credential.helper without a change to a file. The empty
     first value clears the helpers of the other git configuration files.
-    VOICE_CODE_VAULT_HOME gives the helper the vault home from the start of the server.
+    CLAUDE_SERVER_VAULT_HOME gives the helper the vault home from the start of the server.
     The environment has no HOME and no CLAUDE_CONFIG_DIR: Claude Code uses the session store of the server.
     """
     env = {
