@@ -1,4 +1,4 @@
-"""Slash commands in the command text (DESIGN.md, REQ-132 to REQ-137).
+"""Slash commands in the command text (DESIGN.md, sections 5 and 7.6).
 
 A slash command is "/name args" or "/claude name args" at the start of the text.
 The prefix "/claude" prevents a collision with the Discord command picker.

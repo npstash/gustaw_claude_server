@@ -1,4 +1,4 @@
-"""The Claude Code processes of the sessions (DESIGN.md, REQ-147, REQ-148; DESIGN.md, sections 5, 7.2 and 7.3).
+"""The Claude Code processes of the sessions (DESIGN.md, section 5; DESIGN.md, sections 5, 7.2 and 7.3).
 
 `Sessions` holds one `process.SessionProcess` for each session that the server used since its
 start. It starts a process at the first stream or the first command of a session. It runs the

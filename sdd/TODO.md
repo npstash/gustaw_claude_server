@@ -27,3 +27,6 @@ Fix them in a separate PR after step 4 of ADR-20261115-service_split. The tests 
 - `/model` or `/effort` may also change the user settings of Claude Code. Not reproduced with Claude Code 2.1.281 (2026-11-17): the `target` test in `tests/test_risks.py` passes. Run it again after an update of Claude Code. The test does not check the project settings of a workspace.
 - A tag with `model` or `effort` `null` uses the configuration at each process start. A `PUT /config/claude.model` thus reaches such a session at its next process start. Decision M2a does not state this case.
 
+## Tests of dependencies that are not direct
+
+- Find each test of this project that tests a dependency that is not direct. Remove it. A project tests only its own code and its direct dependencies.

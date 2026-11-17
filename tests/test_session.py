@@ -1,4 +1,4 @@
-"""Tests of the Claude Code processes of the sessions (DESIGN.md, REQ-111, REQ-147, REQ-148; DESIGN.md 7.2, 7.3)."""
+"""Tests of the Claude Code processes of the sessions (DESIGN.md, sections 5 and 7.2; DESIGN.md 7.2, 7.3)."""
 from __future__ import annotations
 
 import asyncio
@@ -227,7 +227,7 @@ def lines() -> Iterator[Lines]:
 
 
 # ---------------------------------------------------------------------------
-# Start and end of a process (REQ-148)
+# Start and end of a process (DESIGN.md, section 5)
 # ---------------------------------------------------------------------------
 
 def test_protocol_is_implemented(root: Path) -> None:
@@ -372,7 +372,7 @@ def test_slash_commands(root: Path) -> None:
         assert [r["message"] for r in replies] == ["Done.", "Set model to `Sonnet` for this session only",
                                                   "Unknown command /status"]
         assert all(r["language"] == "en" for r in replies)
-        assert rig.config["claude.model"] == "sonnet"                    # REQ-136
+        assert rig.config["claude.model"] == "sonnet"                    # section 5
         for name, body in drain(sub):
             messages.validate_event(name, body)
         await rig.sessions.shutdown()
@@ -407,7 +407,7 @@ def test_sessions_work_in_parallel(root: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Resume (REQ-111) and new Claude chats (REQ-137, decision C4)
+# Resume (DESIGN.md, section 7.2) and new Claude chats (DESIGN.md, section 5, decision C4)
 # ---------------------------------------------------------------------------
 
 def test_resume_after_the_grace(root: Path) -> None:
@@ -644,7 +644,7 @@ def test_silence_restart_ends_only_the_silent_process(root: Path, lines: Lines) 
 
 
 # ---------------------------------------------------------------------------
-# Interrupt (decision B5) and delete (REQ-155)
+# Interrupt (decision B5) and delete (DESIGN.md, section 6.1)
 # ---------------------------------------------------------------------------
 
 def test_interrupt(root: Path) -> None:

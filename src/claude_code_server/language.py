@@ -1,4 +1,4 @@
-"""The language of a reply (DESIGN.md, REQ-001 to REQ-004)."""
+"""The language of a reply (DESIGN.md, sections 5 and 7.6)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable

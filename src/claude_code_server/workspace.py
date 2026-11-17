@@ -1,4 +1,4 @@
-"""The workspace root and the workspace folders of the sessions (DESIGN.md, REQ-149; DESIGN.md, section 6.1).
+"""The workspace root and the workspace folders of the sessions (DESIGN.md, section 5; DESIGN.md, section 6.1).
 
 A workspace is the root itself or one folder directly below the root.
 """

@@ -42,7 +42,7 @@ def _level(number: int) -> str:
 
 
 class LogForwardHandler(logging.Handler):
-    """Send the server log lines to the agent stream as log events (DESIGN.md, REQ-091).
+    """Send the server log lines to the agent stream as log events (DESIGN.md, section 5).
 
     The handler is added with by_level=True: the levels of the server components select the lines.
     At most ``limit`` lines go out in each second. The next line that goes out reports the dropped lines.

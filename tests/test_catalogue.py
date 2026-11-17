@@ -1,4 +1,4 @@
-"""Tests of the workspaces and the session catalogue (decisions C1 to C7, DESIGN.md, REQ-149, REQ-150, REQ-154, REQ-155)."""
+"""Tests of the workspaces and the session catalogue (decisions C1 to C7, DESIGN.md, sections 5 and 6.1)."""
 from __future__ import annotations
 
 import asyncio
@@ -75,7 +75,7 @@ def make(store: ChatStore, root: Path | str, **states: SessionState) -> Catalogu
 
 
 # ---------------------------------------------------------------------------
-# Workspace root (REQ-149, decision B4)
+# Workspace root (DESIGN.md, section 5, decision B4)
 # ---------------------------------------------------------------------------
 
 def test_root_must_exist(tmp_path: Path) -> None:
@@ -328,7 +328,7 @@ def test_bind_writes_the_tag_when_the_chat_file_exists(root: Path) -> None:
         assert current is not None and current.title == "Fix the build"
         assert current.last_modified == T0 + timedelta(minutes=5)
 
-        # After a restart, the tag gives the same session (REQ-154).
+        # After a restart, the tag gives the same session (DESIGN.md, section 6.1).
         later = make(store, root)
         found = await later.list()
         assert [(r.id, r.client, r.workspace, r.claude_session_id, r.created_at) for r in found] == [

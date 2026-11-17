@@ -72,7 +72,7 @@ VALIDATORS: dict[str, cfg.Validator] = {
 
 
 def load(path: Path = CONFIG_FILE, local_path: Path | None = LOCAL_CONFIG) -> cfg.ConfigFile:
-    """Load the default values and the local values of this machine (REQ-101)."""
+    """Load the default values and the local values of this machine (DESIGN.md, section 8.3)."""
     return cfg.ConfigFile(path, VALIDATORS, local_path=local_path)
 
 

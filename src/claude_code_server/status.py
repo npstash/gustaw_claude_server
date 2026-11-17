@@ -1,4 +1,4 @@
-"""Short status texts about the current activity of Claude (DESIGN.md, REQ-119)."""
+"""Short status texts about the current activity of Claude (DESIGN.md, section 7.6)."""
 from __future__ import annotations
 
 import json
