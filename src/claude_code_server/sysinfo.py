@@ -27,7 +27,7 @@ def _git(folder: Path, *args: str) -> str | None:
 
 
 def version(folder: Path) -> str:
-    """The commit ID (12 characters), the commit date and the commit subject (SRS.md, REQ-087).
+    """The commit ID (12 characters), the commit date and the commit subject (DESIGN.md, REQ-090).
 
     The image gives them in the environment. A clone gives them from git. A missing value is 'unknown'.
     The subject has a maximum of COMMIT_SUBJECT_MAX characters.

@@ -1,4 +1,4 @@
-"""Tests of the Claude Code processes of the sessions (SRS.md REQ-111, REQ-147, REQ-148; DESIGN.md 7.4, 7.5)."""
+"""Tests of the Claude Code processes of the sessions (DESIGN.md, REQ-111, REQ-147, REQ-148; DESIGN.md 7.2, 7.3)."""
 from __future__ import annotations
 
 import asyncio
@@ -489,7 +489,7 @@ def test_clear_binds_the_new_claude_chat(root: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Watchdog (DESIGN.md, section 7.4; decisions D1 to D3)
+# Watchdog (DESIGN.md, section 7.2; decisions D1 to D3)
 # ---------------------------------------------------------------------------
 
 def test_crash_with_a_command_fails_it_and_resumes(root: Path, lines: Lines) -> None:
@@ -611,7 +611,7 @@ def test_failed_start_fails_the_command(root: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Silence restart (DESIGN.md, section 7.5)
+# Silence restart (DESIGN.md, section 7.3)
 # ---------------------------------------------------------------------------
 
 def test_silence_restart_ends_only_the_silent_process(root: Path, lines: Lines) -> None:

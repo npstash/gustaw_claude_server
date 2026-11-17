@@ -1,4 +1,4 @@
-"""The Claude Code process of one session and its watchdog (DESIGN.md, sections 5.1, 7.4 and 7.5).
+"""The Claude Code process of one session and its watchdog (DESIGN.md, sections 5, 7.2 and 7.3).
 
 One `SessionProcess` exists for each session that this server used since its start. It holds
 at most one `ClaudeSDKClient`. It keeps the last command ID for the life of the server.
@@ -266,7 +266,7 @@ class SessionProcess:
     # --- start and end ----------------------------------------------------------
 
     def request_start(self) -> None:
-        """Start the process for a stream (SRS.md, REQ-148). Do nothing in ``stopped`` (decision D2)."""
+        """Start the process for a stream (DESIGN.md, REQ-148). Do nothing in ``stopped`` (decision D2)."""
         self.cancel_close()
         if self._ended or self.active or _running(self._restart_task) or self.state == "stopped":
             return
@@ -305,7 +305,7 @@ class SessionProcess:
             self.check_close()
 
     async def _open(self, announce: bool) -> None:
-        """Start Claude Code with the resume of the current Claude chat (SRS.md, REQ-111)."""
+        """Start Claude Code with the resume of the current Claude chat (DESIGN.md, REQ-111)."""
         record = await self._ctx.catalogue.get(self.session_id)
         if record is None:
             raise SessionNotFoundError(self.session_id)
@@ -355,14 +355,14 @@ class SessionProcess:
             return client
 
     def _resume_failed(self, resume: str, reason: str) -> None:
-        """The resume failed: the next start makes a new Claude chat (SRS.md, REQ-111)."""
+        """The resume failed: the next start makes a new Claude chat (DESIGN.md, REQ-111)."""
         log.warning("Session %s: resume of the Claude session %s failed: %s", self.session_id, resume, reason)
         self._skip_resume = resume
         self.claude_session_id = None
         self._ctx.hub.notice(self.session_id, "lifecycle", NOTICE_NEW)
 
     async def _read_commands(self, client: AgentClient) -> None:
-        """Read the slash commands that Claude Code knows (SRS.md, section 5.4)."""
+        """Read the slash commands that Claude Code knows (DESIGN.md, REQ-132 to REQ-137)."""
         self.commands = None
         try:
             info = await client.get_server_info()
@@ -403,7 +403,7 @@ class SessionProcess:
         self._close_task = None
 
     def check_close(self) -> None:
-        """Start the close timer if no stream is open and no command runs (SRS.md, REQ-148)."""
+        """Start the close timer if no stream is open and no command runs (DESIGN.md, REQ-148)."""
         if self._ended or not self.active or self._in_use() or _running(self._close_task):
             return
         self._close_task = self._ctx.spawn(self._close_after_grace())
@@ -466,7 +466,7 @@ class SessionProcess:
     async def run_command(self, command_id: str, text: str, mode: str = "text") -> str:
         """Start a command. Return "accepted" or "duplicate". Raise Busy if the session is not idle.
 
-        Without a process, the command starts it (SRS.md, REQ-148) and the answer does not wait
+        Without a process, the command starts it (DESIGN.md, REQ-148) and the answer does not wait
         for the start. In ``stopped``, a command starts the process with a new failure count (D2).
         """
         if command_id == self.last_command_id:
@@ -686,7 +686,7 @@ class SessionProcess:
     # --- watchdog ---------------------------------------------------------------
 
     async def _process_ended(self, reason: str) -> None:
-        """The process ended with no request of the server: a crash (DESIGN.md, section 7.4)."""
+        """The process ended with no request of the server: a crash (DESIGN.md, section 7.2)."""
         command = self.current
         # A crash before the first message is a failed resume only with the error text of Claude Code.
         # A failed resume clears the tag of the earlier chat (decision C4a).
@@ -760,7 +760,7 @@ class SessionProcess:
         self._launch(announce=True)
 
     async def silence_restart(self, limit: float) -> None:
-        """End the process of a command with no SDK event for ``limit`` s (DESIGN.md, section 7.5)."""
+        """End the process of a command with no SDK event for ``limit`` s (DESIGN.md, section 7.3)."""
         command = self._clear_current()
         if command is not None:
             self._ctx.hub.notice(self.session_id, "command_dropped", NOTICE_DROPPED, command.id)

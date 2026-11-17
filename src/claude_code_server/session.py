@@ -1,4 +1,4 @@
-"""The Claude Code processes of the sessions (SRS.md, REQ-147, REQ-148; DESIGN.md, sections 5.1, 7.4 and 7.5).
+"""The Claude Code processes of the sessions (DESIGN.md, REQ-147, REQ-148; DESIGN.md, sections 5, 7.2 and 7.3).
 
 `Sessions` holds one `process.SessionProcess` for each session that the server used since its
 start. It starts a process at the first stream or the first command of a session. It runs the
@@ -72,7 +72,7 @@ class SessionManager(Protocol):
         ...
 
     async def silence_check(self) -> None:
-        """Run the silence check of all processes until the task is cancelled (DESIGN.md, section 7.5)."""
+        """Run the silence check of all processes until the task is cancelled (DESIGN.md, section 7.3)."""
         ...
 
     async def heartbeat(self, extra: Callable[[], str] | None = None) -> None:

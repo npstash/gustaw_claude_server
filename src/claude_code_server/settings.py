@@ -1,4 +1,4 @@
-"""The configuration file of the Claude server (DESIGN.md, section 8.5)."""
+"""The configuration file of the Claude server (DESIGN.md, section 8.3)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,7 +13,7 @@ LOG_FILE = PROJECT / ".local_assets" / "logs" / "server.log"
 COMPONENTS = ("api", "claude_session", "watchdog")
 LANGUAGES = ("en", "pl")
 
-# A change of these keys applies only after a restart of the server (DESIGN.md, section 8.5).
+# A change of these keys applies only after a restart of the server (DESIGN.md, section 8.3).
 # The server reads them from StartValues. A change of the other keys applies at once.
 # An entry that ends with a dot is a section. The other entries are full keys.
 RESTART_PREFIXES = (

@@ -1,8 +1,8 @@
 """The sessions of the agent API and the session store of Claude Code (DESIGN.md, sections 6.1 and 8.1).
 
-A session of the agent API has its own ID (SRS.md, REQ-154). Its current Claude chat carries a
+A session of the agent API has its own ID (DESIGN.md, REQ-154). Its current Claude chat carries a
 tag with that ID (decision C1). A new session lives only in memory until Claude Code gives a
-Claude session ID (decision C2). The server keeps no file of its own (SRS.md, REQ-150).
+Claude session ID (decision C2). The server keeps no file of its own (DESIGN.md, REQ-150).
 """
 from __future__ import annotations
 

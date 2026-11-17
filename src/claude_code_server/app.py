@@ -42,7 +42,7 @@ def _level(number: int) -> str:
 
 
 class LogForwardHandler(logging.Handler):
-    """Send the server log lines to the agent stream as log events (SRS.md, REQ-091).
+    """Send the server log lines to the agent stream as log events (DESIGN.md, REQ-091).
 
     The handler is added with by_level=True: the levels of the server components select the lines.
     At most ``limit`` lines go out in each second. The next line that goes out reports the dropped lines.
@@ -147,7 +147,7 @@ class Server:
         return settings.applies_at_restart(key)
 
     def _store(self, key: str, value: JsonValue) -> JsonValue:
-        """Save a value. Apply the parts that need no ``await`` (DESIGN.md, section 8.5)."""
+        """Save a value. Apply the parts that need no ``await`` (DESIGN.md, section 8.3)."""
         value = self.config.set(key, value)
         if key.startswith("logging.levels."):
             logs.set_level(key.rsplit(".", 1)[1], as_str(key, value))

@@ -1,4 +1,4 @@
-"""The event streams of the server (DESIGN.md, sections 5.1 and 7.3).
+"""The event streams of the server (DESIGN.md, sections 5 and 7.3).
 
 The hub has one channel for each API session ID and one agent stream. It sends each
 event of a session to each stream of that session. It keeps the state and the last reply

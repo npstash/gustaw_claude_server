@@ -1,4 +1,4 @@
-"""Tests of the workspaces and the session catalogue (decisions C1 to C7, SRS.md REQ-149, REQ-150, REQ-154, REQ-155)."""
+"""Tests of the workspaces and the session catalogue (decisions C1 to C7, DESIGN.md, REQ-149, REQ-150, REQ-154, REQ-155)."""
 from __future__ import annotations
 
 import asyncio

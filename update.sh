@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Update the Claude server on the host (DESIGN.md, sections 7.6 and 9.5). Run it in the clone of the project.
+# Update the Claude server on the host (DESIGN.md, sections 7.4 and 9.5). Run it in the clone of the project.
 #   update.sh              pull the current branch, build the image from the committed code, run the container
 #   update.sh --dry-run    print the steps; run no git command and no Docker command that changes something
 # The script works on the repository that it is in. It does not switch the branch. It does not pull the
