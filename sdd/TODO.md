@@ -18,6 +18,14 @@ Each item is open. When an item is done, remove it and record the decisions in [
 - Enrolled clones: `auto-razer18-nestor-personal_worksp-20261117`. Enrol nuc15.
 - Copied systems: `Claude Code voice_code 01` and `GitHub npstash/all 01` from `vault-voice_code`. voice_code deletes it in `vault-voice_code` after the server runs on nuc15 with this vault.
 
+## Short replies are spoken twice
+
+- The server makes a status from each text block of Claude: the first words of the block.
+- For a short reply, for example "Hello.", the status is the full reply. A client that speaks the status and the reply says the text twice.
+- Proposal (2026-10-10, not decided): make the status only from thinking and tool activity, not from reply text. Write each spoken line at INFO, so that the log can confirm the case.
+- Source: a Claude session on zotac2 (the earlier target machine, 192.168.100.208) wrote this proposal into `OPEN_ITEMS.md` on the branch `claude-code-01` of another clone. That branch is not pushed.
+
+
 ## Open risks of the sessions
 
 Fix them in a separate PR after step 4 of ADR-20261115-service_split. The tests in `tests/test_risks.py` reproduce them.
