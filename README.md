@@ -9,22 +9,13 @@ For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in [sdd/TOD
 - Update on the host: `update.sh`. It pulls the current branch, builds the image from the committed code and runs `docker compose up -d`. `update.sh --dry-run` prints the steps.
 - The container has the restart policy `unless-stopped`. The Agent Broker restarts it by its name `claude_code_server`.
 - Tests: `run.sh test`. It runs the tests in a venv. The tests use a fake SDK client, a fake session store and fake secrets. They need the clone of the Agent Broker for the message schema. If it is missing, run `setup.sh` of the workspace.
-- Tests with the real Claude Code: `run.sh test -m target` (section "Tests").
 
 ## Tests
 
 - CI (GitHub Actions of the repository gustaw_claude_server) runs `run.sh test`. It uses a fake SDK client, a fake session store and fake secrets. mypy strict runs as a test.
-- A contract test runs the `agent_api` provider of the Agent Broker against the server.
-- The repository of the Agent Broker is private. CI cannot check it out. The tests that need the schema or the provider fail in CI.
-- A test that needs an element of the target environment has the pytest mark `target`. `run.sh test` and CI do not run these tests.
-- Each such test also has a mark `target_<element>` for each element that it needs. A test can need more than one element.
-
-| Mark | Element | Tests |
-| --- | --- | --- |
-| `target_claude` | The real Claude Code, with the token of the vault | The tests with the real Claude Code |
-
-- `run.sh test -m target` runs the tests with the mark `target`. `-m target_<element>` selects the tests of one element.
-- A test covers only this project and its direct dependencies: the Agent Broker, the Claude Agent SDK and Claude Code.
+- The tests cover only this project. A test of a dependency is an integration test. This project has no SRS, so it has no integration tests. The tests check each message against the schema of the Agent Broker: the schema is the declaration of the agent API.
+- The repository of the Agent Broker is private. CI cannot check it out. The tests that need the schema fail in CI.
+- A test that needs an element of the target environment has the pytest mark `target`. This project has no such test now.
 
 ## Dependencies
 
