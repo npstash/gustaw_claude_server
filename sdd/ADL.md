@@ -1,0 +1,86 @@
+# Architecture Decision Log (ADL)
+
+The log of the decisions that change the design. Write one line for each decision. The format is in the rule architecture-decision-log of maya-agent-kit.
+
+The entries below come from the ADL of voice_code, where the Claude server was before the move (ADL 20261117-09 of voice_code). The commit ID of each entry is the last commit of voice_code at the time of the decision. This repository did not exist then.
+
+- 20261003-01 Nestor 056e7fece2a1 All components are free; Discord and Claude Code are the only remote services
+- 20261003-06 Nestor 056e7fece2a1 Each heavy stage is a backend behind an interface
+- 20261003-07 Nestor 056e7fece2a1 Give commands to Claude Code programmatically, never by UI automation
+- 20261003-11 Nestor 056e7fece2a1 One long-running Claude Code session; a watchdog restarts it and resumes the saved session ID
+- 20261003-12 Nestor 056e7fece2a1 Claude Code runs in auto permission mode with no allowlist, no denylist and no confirmation word
+- 20261003-14 Nestor 056e7fece2a1 Claude Code authenticates with a long-lived token from claude setup-token, kept in the vault
+- 20261003-22 Nestor 056e7fece2a1 The bot always runs; start, stop and restart commands act on the Claude session
+- 20261003-28 Nestor 056e7fece2a1 All commands go to the one persistent Claude session
+- 20261003-30 Nestor 056e7fece2a1 Install all dependencies with pip; Claude Code is the only external program
+- 20261003-31 Nestor 056e7fece2a1 Run Claude Code through the Claude Agent SDK for Python
+- 20261003-54 Nestor 6b6e69810c0e Split the system into a Claude server and a voice client that communicate over HTTPS
+- 20261003-57 Nestor 6b6e69810c0e The server owns the Claude session, approves each permission prompt and logs each approval
+- 20261003-68 Nestor 6b6e69810c0e Each part has its own launcher, restart command, watchdog and log
+- 20261004-05 Nestor 82254bc90085 The server detects the language of each reply text; Claude gets no instruction to tag the language
+- 20261004-15 Nestor 82254bc90085 The Claude session and its event stream are the only state of the server
+- 20261004-18 Nestor 82254bc90085 Claude Code lifecycle events are spoken
+- 20261004-32 Opus-5.5 23941363a689 For Claude Code, the server puts a configurable voice-mode line before the text of each voice command
+- 20261004-42 Nestor 2ae4a7a68781 A command dropped by the silence restart is not sent again
+- 20261004-75 Opus-5.5 d5d1e1431cec After a crash of Claude Code, resume after each backoff value in turn; stop the retries when the failures in 10 minutes are more than claude_max_restarts
+- 20261004-76 Opus-5.5 d5d1e1431cec If the resume fails before Claude reports a session ID, start a new session and send the open command to it again
+- 20261004-77 Opus-5.5 d5d1e1431cec A command that is open when Claude Code ends gets a command_failed notice
+- 20261004-80 Opus-5.5 d5d1e1431cec Claude Code gets the git credential helper through GIT_CONFIG environment variables that also clear the other helpers
+- 20261004-84 Opus-5.5 d5d1e1431cec The server sends a lifecycle notice when the session starts or resumes
+- 20261004-86 Opus-5.5 d5d1e1431cec Changes to listen, credentials, claude.repo_path, claude.git_credentials and claude.permission_mode apply at restart; other changes apply at once
+- 20261008-07 Nestor 7f75ef829713 Slash commands typed as text work: /name args, and /claude name args with the prefix /claude
+- 20261008-08 Nestor 7f75ef829713 The server refuses a slash command that the session does not know, with the reply "Unknown command /name"
+- 20261008-09 Nestor 7f75ef829713 Slash commands are typed only, not spoken
+- 20261008-11 Nestor 7f75ef829713 The server interprets slash commands; the bot does not read the command text and registers no Discord commands
+- 20261008-12 Nestor 7f75ef829713 A slash command with no output gets the reply "Done." from the server
+- 20261008-13 Nestor 7f75ef829713 /model <name> writes the model into claude.model, so that it stays after a restart
+- 20261008-14 Nestor 7f75ef829713 The server sends a slash command without the voice-mode prefix; it keeps the command list of the session; /clear saves the new session ID; each slash command is logged at INFO
+- 20261008-15 Nestor 7f75ef829713 The model of the Claude session is claude.model, set to opus
+- 20261008-16 Opus-5.5 7f75ef829713 The server reads the slash command list from get_server_info at each session start and from the init and commands_changed events; without a list it sends each slash command
+- 20261008-17 Opus-5.5 7f75ef829713 Slash command replies have the language en
+- 20261008-18 Opus-5.5 7f75ef829713 /model is kept in claude.model only when Claude Code replies "Set model to"
+- 20261008-19 Nestor 66d42d900761 The server implements no slash command that the SDK does not provide; such commands get "Unknown command /name"
+- 20261008-20 Nestor cbaa083f6e1a The effort of the Claude session is claude.effort, default medium; /effort <level> writes it
+- 20261025-01 Nestor f01958c59997 A change of claude.model or claude.effort applies to the open Claude session at once
+- 20261025-04 Opus-5.5 f01958c59997 The server applies claude.effort with an internal /effort command when the session is idle; clients see no reply and no state change
+- 20261027-08 Nestor 9704e122230a The server image has the base developer tools for Claude Code; more Ubuntu packages come from a host setting
+- 20261027-16 Nestor 9704e122230a The repair of transcriptions by a local model is removed; Claude Code repairs recognition errors of spoken commands
+- 20261027-18 Nestor 9704e122230a One silence time ends an utterance, for speech pauses and for packet gaps; the audio is cut a short time after the last speech
+- 20261027-19 Nestor 9704e122230a The silence detection is tested on committed reference samples, with a real car noise recording
+- 20261027-26 Opus-5.5 9704e122230a The home folder of Claude Code is in the state folder of the server, so that a resume works after a new image
+- 20261115-11 Nestor 40d86ef1d4e4 A configured default agent applies; a slash command changes the current agent; the state folder holds the current agent
+- 20261115-16 Nestor 40d86ef1d4e4 The Claude server implements the agent API of the Agent Broker; the message schema comes from the Agent Broker and Voice Code keeps no copy
+- 20261115-17 Nestor 40d86ef1d4e4 The Claude server holds several sessions; each session is bound to one workspace folder under the workspace root
+- 20261115-18 Nestor 40d86ef1d4e4 The Claude server stores the client ID of a session as the tag of the Claude session and lists all Claude sessions of all workspaces; a session with no tag has the client null
+- 20261115-19 Nestor 40d86ef1d4e4 One Claude Code process serves one open session; it starts when a stream names the session or at the first command, and ends after a grace time with no stream and no command
+- 20261115-21 Nestor 40d86ef1d4e4 The Claude server has no TLS and no authentication and listens only on 127.0.0.1
+- 20261115-22 Nestor 40d86ef1d4e4 The Claude server has no session start, stop and restart and no server restart; the session stream and the restart of its container by the Agent Broker replace them
+- 20261115-23 Nestor 40d86ef1d4e4 The launcher loop is removed; Docker Compose runs the voice client and the Claude server with the restart policy unless-stopped
+- 20261115-25 Nestor 40d86ef1d4e4 A host folder of workspaces is mounted as the workspace root of the Claude server
+- 20261115-27 Nestor 40d86ef1d4e4 The voice client logs in to the Agent Broker with a copy of the broker login in vault-voice_code; the server login and the TLS key of the Claude server are removed
+- 20261115-28 Nestor 9c7533a8698a DELETE of a session removes the stored Claude chat and ends its open process
+- 20261115-29 Nestor 9c7533a8698a The session ID of the agent API stays the same for the whole life of a session, also after /clear or a failed resume; the Claude server keeps it in the tag of the Claude session beside the client ID and keeps no file of its own
+- 20261115-30 Nestor 9c7533a8698a The restart limit of the Claude server counts the failures of each session separately
+- 20261115-31 Nestor 9c7533a8698a The silence restart ends only the process of that session
+- 20261115-47 Nestor 26e00c210948 The Claude server makes the session ID of the agent API itself; it is not a Claude session ID
+- 20261116-01 Nestor 49f22e827234 The tag of a Claude chat is JSON with the client ID or null, the session ID of the agent API and the creation time in UTC; a tag in another format counts as no tag
+- 20261116-02 Nestor 49f22e827234 A new session lives only in memory until its first command gives a Claude session ID; then the server writes the tag; a restart before the first command loses the session
+- 20261116-03 Nestor 49f22e827234 A Claude chat with no valid tag has its Claude session ID as session ID and the client null; the server writes the tag at its first command through the API
+- 20261116-04 Nestor 49f22e827234 After /clear or a failed resume, the new Claude chat gets the tag and the server deletes the old chat
+- 20261116-05 Nestor 49f22e827234 The Claude server does not list Claude chats with a working folder outside WORKSPACE_ROOT; their IDs give 404
+- 20261116-06 Nestor 49f22e827234 A workspace is exactly one folder below WORKSPACE_ROOT; a nested path, a symbolic link and a path outside the root give 400; force makes the one missing folder
+- 20261116-07 Nestor 49f22e827234 A session with no process has the state idle; the state stopped occurs only after the watchdog gives up
+- 20261116-09 Nestor 49f22e827234 A crash of a process that no stream and no command uses causes no restart and no notice; the session becomes idle and the next stream or command resumes it
+- 20261116-10 Nestor 49f22e827234 The number of open Claude Code processes has no limit
+- 20261116-12 Nestor 49f22e827234 An invalid WORKSPACE_ROOT at the start does not stop the server; it logs an ERROR and each session creation answers 404 workspace_not_found
+- 20261117-01 Nestor ae55c941ec86 If a session ID is not found in the catalogue, the Claude server reads the whole file of each Claude chat with no tag under WORKSPACE_ROOT for a tag line with that ID and binds the session again; GET /sessions does not do this
+- 20261117-02 Nestor ae55c941ec86 After /clear or a failed resume, the new Claude chat gets the tag and the server clears the tag of the old chat instead of deleting it; the old chat becomes a session of its own with no tag
+- 20261117-03 Nestor ae55c941ec86 Each session keeps its own model and effort in its tag; a process start uses them, else the configuration; a tag without them stays valid
+- 20261117-05 Nestor ae55c941ec86 /model and /effort in a session change that session and the default of the configuration; no other session changes
+- 20261117-06 Opus-5.5 ae55c941ec86 The Claude server writes its tag over a tag in another format
+- 20261117-07 Opus-5.5 ae55c941ec86 The reply language of each session stays in memory for the life of the server and resets only for a new session or at /clear
+- 20261117-08 Opus-5.5 ae55c941ec86 If the schema of the Agent Broker is missing at start, the Claude server logs an ERROR that names setup.sh and ends with exit code 1
+- 20261117-09 Nestor 4c2ed2b33bf5 The Claude server moves out of voice_code into its own project gustaw_claude_server, a private repository; only the Agent Broker calls it
+- 20261117-10 Nestor 4c2ed2b33bf5 The Claude server has its own vault vault-claude_server; the Claude Code token moves there from vault-voice_code
+- 20261117-11 Nestor 4c2ed2b33bf5 gustaw_claude_server has no components and does not copy common of voice_code; it implements each function that it needs and uses common only as a reference
+- 20261117-13 Nestor 4c2ed2b33bf5 The move of the Claude server is step 3 of the implementation, before the agent client of the voice client
