@@ -16,16 +16,7 @@ The Claude server runs Claude Code for the clients of the Agent Broker. It holds
 ## 2. Architectural drivers
 
 - Functional requirements: section 6.1. This project has no SRS.
-- Quality attributes. The IDs come from the QAS of voice_code. Code and tests use them.
-  - QAS-003 Push of agent events: The Claude server sends the status or the reply on each stream of the session, without a request of the Agent Broker. Measure: Time from the SDK event to the send on the stream ≤ EVENT_PUSH_MAX (0.5 s). Test: **MISSING:** a test that measures the time. `test_voice_command_gives_status_and_reply` checks only the events.
-  - QAS-004 Command sent again: The Claude server runs the command one time in the session. It answers the second request with the status `duplicate`. Measure: Number of runs of the command = 1. Test: `test_duplicate_and_busy`
-  - QAS-005 Claude Code ends: The server resumes the session after each value of CLAUDE_RESTART_BACKOFF (1, 5, 30 s) in turn. After more than CLAUDE_MAX_RESTARTS (3) failures in CLAUDE_RESTART_WINDOW (10 min), it stops the retries, logs an ERROR and sends a notice. The limit counts the failures of each session separately. Measure: First resume after the first value of CLAUDE_RESTART_BACKOFF (1, 5, 30 s). No retry after the limit.. Test: `test_crash_resumes_session_and_fails_open_command`, `test_repeated_crashes_stop_the_retries`, `test_failed_resume_starts_new_session_and_sends_the_command_again`
-  - QAS-006 Silent command: The server sends a notice of kind `command_dropped`, logs an ERROR and ends the process of that session. The other sessions continue. The server resumes the session as REQ-148 says. The dropped command is not sent again. Measure: End of the process at SILENCE_RESTART (3600 s) after the last event. The dropped command runs 0 more times.. Test: `test_silence_check_drops_command_and_restarts`
-  - QAS-007 Stream lost: At each new stream, the Claude server sends the state of the session. Then it sends the last reply one time, if it is not older than REPLY_REPLAY (600 s) and no stream got it. The [DESIGN of the Agent Broker](https://github.com/npstash/gustaw_agent_broker/blob/main/sdd/DESIGN.md), section 12, defines REPLY_REPLAY. Measure: A reply not older than REPLY_REPLAY (600 s) goes out 1 time.. Test: `test_last_reply_replay`, `test_reply_too_old_is_not_replayed`
-  - QAS-011 Secrets: The system gets the secret only from the vault. It does not write the secret to the repository, to a log or to a stream. Measure: Secret values in the repository, the logs and the streams = 0. Test: `test_git_credential_helper`. **MISSING:** a test that checks the log lines for secret values.
-  - QAS-012 New client: The new client uses the Agent Broker with its client library and its message schema. The Claude server does not change. Measure: Changes in the Claude server = 0. Test: Review. The command-line mode of voice_code is a second client that needed no change of the server.
-  - QAS-013 Tests without secrets: The tests run against a fake SDK client, a fake session store and fake secrets. Measure: Tests that need Claude Code or secrets in CI = 0. Test: CI workflow `tests.yml`. The tests with the mark `target` do not run in CI (DESIGN.md, section 9.4).
-  - QAS-016 Request from another machine: The request does not reach the Claude server. Measure: Requests from another machine that have an effect = 0. Test: **MISSING:** a test of the listen address.
+- Quality attributes: none defined. This project has no QAS.
 - Constraints:
   - All components are free. The Claude service is the only remote service for the conversation. GitHub is used for git.
   - The target platform is Ubuntu Server 26.04 LTS, in a Docker container (section 9). Python 3.14 in the image; 3.12 or later for the tests.
@@ -135,7 +126,7 @@ flowchart TD
 | Component | Responsibility |
 | --- | --- |
 | `api` | The agent API (section 6.1) and the streams. No TLS and no authentication. Checks each message against the schema of the Agent Broker. Sends no heartbeat. |
-| `session` | The Claude sessions: create, list, read, delete. One Claude Code process for each open session: start, resume, end after SESSION_CLOSE_GRACE (60 s). Commands, interrupt, slash commands, permissions. One command at a time in each session. The watchdog of each process: resume after a crash, silence restart (QAS-005, QAS-006). The session store of Claude Code holds the sessions, their workspaces and their tags (section 8.1). The server keeps no file of its own. |
+| `session` | The Claude sessions: create, list, read, delete. One Claude Code process for each open session: start, resume, end after SESSION_CLOSE_GRACE (60 s). Commands, interrupt, slash commands, permissions. One command at a time in each session. The watchdog of each process: resume after a crash, silence restart. The session store of Claude Code holds the sessions, their workspaces and their tags (section 8.1). The server keeps no file of its own. |
 | `hub` | Sends the events of a session to each stream of that session. Keeps the last reply of each session for REPLY_REPLAY (600 s) ([DESIGN of the Agent Broker][broker], section 12). Sends the notices and the log events on the agent stream. |
 | `status` | Makes the short status texts from tool use and text blocks. Makes the approval log lines. |
 | `language` | Detects the language of each reply with `lingua-language-detector` (REQ-002 to REQ-004). |
@@ -571,7 +562,7 @@ The target machine is nuc15. The [DESIGN of voice_code](https://github.com/npsta
 - Docker Compose defines the container `claude_code_server` with the restart policy `unless-stopped`. Docker starts it again after an end and at boot, unless the owner stopped it.
 - The image holds the code. `update.sh` on the host pulls, builds and runs `docker compose up -d` (section 7.4).
 - The Agent Broker restarts the container by its name `claude_code_server`.
-- The container uses the network of the host. The server listens on `127.0.0.1`, port SERVER_PORT (38444), with no TLS and no authentication. Each process on the machine can call it (QAS-016).
+- The container uses the network of the host. The server listens on `127.0.0.1`, port SERVER_PORT (38444), with no TLS and no authentication. Each process on the machine can call it.
 - The container runs as the user of the clone on the host (`update.sh` gives the UID and the GID).
 
 ### 9.3 Dependencies
@@ -594,7 +585,7 @@ The target machine is nuc15. The [DESIGN of voice_code](https://github.com/npsta
 
 ### 9.4 Tests
 
-- CI (GitHub Actions of the repository gustaw_claude_server) runs `run.sh test`. It uses a fake SDK client, a fake session store and fake secrets (QAS-013). mypy strict runs as a test.
+- CI (GitHub Actions of the repository gustaw_claude_server) runs `run.sh test`. It uses a fake SDK client, a fake session store and fake secrets. mypy strict runs as a test.
 - A contract test runs the `agent_api` provider of the Agent Broker against the server.
 - The repository of the Agent Broker is private. CI cannot check it out. The tests that need the schema or the provider fail in CI.
 - A test that needs an element of the target environment has the pytest mark `target`. `run.sh test` and CI do not run these tests.
@@ -657,7 +648,6 @@ The open issues are in [TODO.md](TODO.md).
 | STATUS_WORDS | 6 | words | — | Words of a text block in a status |
 | CLAUDE_GIT_CREDENTIALS | — | vault entry | `claude.git_credentials` | Vault entry of the GitHub token |
 | PERMISSION_MODE | `auto` | — | `claude.permission_mode` | Permission mode of Claude Code |
-| EVENT_PUSH_MAX | 0.5 | s | — | Maximum time from an SDK event to the receipt by the client |
 | CLAUDE_RESTART_BACKOFF | 1, 5, 30 | s | `watchdog.claude_restart_backoff_s` | Waits before the resumes after a crash |
 | CLAUDE_MAX_RESTARTS | 3 | — | `watchdog.claude_max_restarts` | Maximum failures of one session in CLAUDE_RESTART_WINDOW |
 | CLAUDE_RESTART_WINDOW | 10 | min | — | Time window of CLAUDE_MAX_RESTARTS |
