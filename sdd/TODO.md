@@ -25,7 +25,6 @@ Each item is open. When an item is done, remove it and record the decisions in [
 - Proposal (2026-10-10, not decided): make the status only from thinking and tool activity, not from reply text. Write each spoken line at INFO, so that the log can confirm the case.
 - Source: a Claude session on zotac2 (the earlier target machine, 192.168.100.208) wrote this proposal into `OPEN_ITEMS.md` on the branch `claude-code-01` of another clone. That branch is not pushed.
 
-
 ## Open risks of the sessions
 
 Fix them in a separate PR after step 4 of ADR-20261115-service_split. The tests in `tests/test_risks.py` reproduce the first three.
@@ -35,6 +34,3 @@ Fix them in a separate PR after step 4 of ADR-20261115-service_split. The tests 
 - `/model` or `/effort` may also change the user settings of Claude Code. Not reproduced by hand with Claude Code 2.1.281 (2026-11-17). Check it by hand after an update of Claude Code: this project has no integration tests (README, "Tests").
 - A tag with `model` or `effort` `null` uses the configuration at each process start. A `PUT /config/claude.model` thus reaches such a session at its next process start. Decision M2a does not state this case.
 
-## Tests of dependencies that are not direct
-
-- Find each test of this project that tests a dependency that is not direct. Remove it. A project tests only its own code and its direct dependencies.
