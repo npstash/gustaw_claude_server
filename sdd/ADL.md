@@ -127,3 +127,4 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261117-13 Nestor 4c2ed2b33bf5 The move of the Claude server is step 3 of the implementation, before the agent client of the voice client
 - 20261117-14 Opus-5.5 d7de01a720de An interrupted command gives command_dropped and not lifecycle, as the agent API of the Agent Broker defines
 - 20261117-15 Opus-5.5 91adfc5e9cee The project has no integration tests because it has no SRS: the contract test with the provider of the Agent Broker and the target test with the real Claude Code are removed
+- 20261118-01 Nestor 3069773fa679 The server runs the contract suite of the agent API from the client library of the Agent Broker against its own code; the suite is part of the API and is no integration test
