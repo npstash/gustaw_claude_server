@@ -1,4 +1,4 @@
-"""The Claude Code process of one session and its watchdog (DESIGN.md, sections 5, 7.2 and 7.3).
+"""The Claude Code process of one session and its watchdog.
 
 One `SessionProcess` exists for each session that this server used since its start. It holds
 at most one `ClaudeSDKClient`. It keeps the last command ID for the life of the server.
@@ -71,7 +71,7 @@ NOTICE_DROPPED = "Claude sent nothing for too long. The Claude Code process of t
 REPLY_DONE = "Done."
 REPLY_UNKNOWN = "Unknown command /{name}"
 # A slash command whose confirmation starts with this text is kept in the tag of the session and
-# in the configuration key (decision M3).
+# in the configuration key.
 KEPT: dict[str, tuple[str, str, SettingName]] = {
     "model": ("Set model to", "claude.model", "model"),
     "effort": ("Set effort level to", "claude.effort", "effort"),
@@ -140,7 +140,7 @@ class ProcessContext:
 class SessionProcess:
     """The Claude Code process of one session. One command at a time.
 
-    States (decisions D1 to D3): no process gives ``idle``. A command gives ``working``.
+    States: no process gives ``idle``. A command gives ``working``.
     ``stopped`` comes only when the watchdog gives up. Then only a command starts the process again.
     """
 
@@ -218,7 +218,7 @@ class SessionProcess:
         if claude_session_id == self.claude_session_id:
             return False
         if self.claude_session_id is not None:
-            # A new Claude chat in the same process, e.g. after /clear (decision G4b). A failed
+            # A new Claude chat in the same process, e.g. after /clear. A failed
             # resume sets no ID before the new chat: the conversation continues for the clients.
             self.language.reset(self._str("language.default"))
         self.claude_session_id = claude_session_id
@@ -226,7 +226,7 @@ class SessionProcess:
         return True
 
     async def _bind(self) -> None:
-        """Bind the current Claude chat to the session (decisions C1 to C4a)."""
+        """Bind the current Claude chat to the session."""
         claude_session_id = self.claude_session_id
         if claude_session_id is None or self._ended:
             return
@@ -266,7 +266,7 @@ class SessionProcess:
     # --- start and end ----------------------------------------------------------
 
     def request_start(self) -> None:
-        """Start the process for a stream (DESIGN.md, section 5). Do nothing in ``stopped`` (decision D2)."""
+        """Start the process for a stream. Do nothing in ``stopped``."""
         self.cancel_close()
         if self._ended or self.active or _running(self._restart_task) or self.state == "stopped":
             return
@@ -305,7 +305,7 @@ class SessionProcess:
             self.check_close()
 
     async def _open(self, announce: bool) -> None:
-        """Start Claude Code with the resume of the current Claude chat (DESIGN.md, section 7.2)."""
+        """Start Claude Code with the resume of the current Claude chat."""
         record = await self._ctx.catalogue.get(self.session_id)
         if record is None:
             raise SessionNotFoundError(self.session_id)
@@ -321,7 +321,7 @@ class SessionProcess:
         except Exception as exc:  # noqa: BLE001 - every failure of the SDK counts
             reason = str(exc) or type(exc).__name__
             # Only the error text of Claude Code shows a failed resume. A different error is a
-            # failed start. A new Claude chat would end the binding of the earlier chat (decision C4a).
+            # failed start. A new Claude chat would end the binding of the earlier chat.
             if resume is None or not RESUME_PATTERN.search(reason):
                 raise
             self._resume_failed(resume, reason)
@@ -355,14 +355,14 @@ class SessionProcess:
             return client
 
     def _resume_failed(self, resume: str, reason: str) -> None:
-        """The resume failed: the next start makes a new Claude chat (DESIGN.md, section 7.2)."""
+        """The resume failed: the next start makes a new Claude chat."""
         log.warning("Session %s: resume of the Claude session %s failed: %s", self.session_id, resume, reason)
         self._skip_resume = resume
         self.claude_session_id = None
         self._ctx.hub.notice(self.session_id, "lifecycle", NOTICE_NEW)
 
     async def _read_commands(self, client: AgentClient) -> None:
-        """Read the slash commands that Claude Code knows (DESIGN.md, sections 5 and 7.6)."""
+        """Read the slash commands that Claude Code knows."""
         self.commands = None
         try:
             info = await client.get_server_info()
@@ -403,7 +403,7 @@ class SessionProcess:
         self._close_task = None
 
     def check_close(self) -> None:
-        """Start the close timer if no stream is open and no command runs (DESIGN.md, section 5)."""
+        """Start the close timer if no stream is open and no command runs."""
         if self._ended or not self.active or self._in_use() or _running(self._close_task):
             return
         self._close_task = self._ctx.spawn(self._close_after_grace())
@@ -466,7 +466,7 @@ class SessionProcess:
     async def run_command(self, command_id: str, text: str, mode: str = "text") -> str:
         """Start a command. Return "accepted" or "duplicate". Raise Busy if the session is not idle.
 
-        Without a process, the command starts it (DESIGN.md, section 5) and the answer does not wait
+        Without a process, the command starts it and the answer does not wait
         for the start. In ``stopped``, a command starts the process with a new failure count (D2).
         """
         if command_id == self.last_command_id:
@@ -514,7 +514,7 @@ class SessionProcess:
         return "accepted"
 
     async def interrupt(self) -> SessionState:
-        """Interrupt the open command. With no command or no process, do nothing (decision B5)."""
+        """Interrupt the open command. With no command or no process, do nothing."""
         command, client = self.current, self._client
         if command is None or client is None or not command.sent:
             return self.state
@@ -686,10 +686,10 @@ class SessionProcess:
     # --- watchdog ---------------------------------------------------------------
 
     async def _process_ended(self, reason: str) -> None:
-        """The process ended with no request of the server: a crash (DESIGN.md, section 7.2)."""
+        """The process ended with no request of the server: a crash."""
         command = self.current
         # A crash before the first message is a failed resume only with the error text of Claude Code.
-        # A failed resume clears the tag of the earlier chat (decision C4a).
+        # A failed resume clears the tag of the earlier chat.
         resume_failed = self._resumed and not self._seen_session and bool(RESUME_PATTERN.search(reason))
         resume = self.claude_session_id
         # First change the state with no ``await``. Then end the process. A command or a stream
@@ -760,7 +760,7 @@ class SessionProcess:
         self._launch(announce=True)
 
     async def silence_restart(self, limit: float) -> None:
-        """End the process of a command with no SDK event for ``limit`` s (DESIGN.md, section 7.3)."""
+        """End the process of a command with no SDK event for ``limit`` s."""
         command = self._clear_current()
         if command is not None:
             self._ctx.hub.notice(self.session_id, "command_dropped", NOTICE_DROPPED, command.id)

@@ -1,4 +1,4 @@
-"""Git credential helper for the working repository (DESIGN.md, section 6.1; DESIGN.md, section 6.1).
+"""Git credential helper for the working repository.
 
 Git starts this script with the operation as the argument: get, store or erase.
 For get, write the GitHub token from the vault entry that claude.git_credentials names.

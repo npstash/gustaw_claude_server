@@ -42,7 +42,7 @@ def _level(number: int) -> str:
 
 
 class LogForwardHandler(logging.Handler):
-    """Send the server log lines to the agent stream as log events (DESIGN.md, section 5).
+    """Send the server log lines to the agent stream as log events.
 
     The handler is added with by_level=True: the levels of the server components select the lines.
     At most ``limit`` lines go out in each second. The next line that goes out reports the dropped lines.
@@ -123,7 +123,7 @@ class Server:
         self._vault_home = vault_home if vault_home is not None else self._find_vault_home
         self._detector_factory = detector_factory
         self.hub = EventHub(lambda: config.get_float("server.reply_replay_s"))
-        # The catalogue logs an ERROR if WORKSPACE_ROOT is not usable (decision B4).
+        # The catalogue logs an ERROR if WORKSPACE_ROOT is not usable.
         self.catalogue = Catalogue(store, self.values.get_str("server.workspace_root"))
         factory: Callable[[ClaudeAgentOptions], AgentClient] = client_factory or ClaudeSDKClient
         self.sessions = Sessions(
@@ -147,7 +147,7 @@ class Server:
         return settings.applies_at_restart(key)
 
     def _store(self, key: str, value: JsonValue) -> JsonValue:
-        """Save a value. Apply the parts that need no ``await`` (DESIGN.md, section 8.3)."""
+        """Save a value. Apply the parts that need no ``await``."""
         value = self.config.set(key, value)
         if key.startswith("logging.levels."):
             logs.set_level(key.rsplit(".", 1)[1], as_str(key, value))
@@ -224,7 +224,7 @@ def main() -> int:
     messages.set_start(settings.PROJECT)
     log.info("Claude server starts, version %s", sysinfo.version(settings.PROJECT))
     try:
-        messages.schema()       # each message check needs it (decision G5a)
+        messages.schema()       # each message check needs it
     except (ValueError, OSError) as exc:    # also SchemaNotFoundError and a JSON error
         log.error("The schema of the Agent Broker does not load: %s. Run setup.sh to check out the Agent Broker.", exc)
         return 1

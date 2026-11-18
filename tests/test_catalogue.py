@@ -1,4 +1,4 @@
-"""Tests of the workspaces and the session catalogue (decisions C1 to C7, DESIGN.md, sections 5 and 6.1)."""
+"""Tests of the workspaces and the session catalogue."""
 from __future__ import annotations
 
 import asyncio
@@ -75,7 +75,7 @@ def make(store: ChatStore, root: Path | str, **states: SessionState) -> Catalogu
 
 
 # ---------------------------------------------------------------------------
-# Workspace root (DESIGN.md, section 5, decision B4)
+# Workspace root
 # ---------------------------------------------------------------------------
 
 def test_root_must_exist(tmp_path: Path) -> None:
@@ -148,7 +148,7 @@ def test_own_clone_is_the_clone_of_this_file() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Workspace paths (decision C7)
+# Workspace paths
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("text", ["/", ".", "./", "//", " . ", "/."])
@@ -209,7 +209,7 @@ def test_relative_forms(root: Path, tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tag format (decision C1)
+# Tag format
 # ---------------------------------------------------------------------------
 
 def test_tag_round_trip() -> None:
@@ -226,7 +226,7 @@ def test_tag_round_trip() -> None:
 
 
 def test_tag_without_the_settings_stays_valid() -> None:
-    """A tag of step 2 has no model and no effort (decision M1a)."""
+    """An older tag has no model and no effort."""
     old = '{"client":"c","session":"s","created_at":"2026-11-16T10:00:00Z"}'
     assert decode_tag(old) == Tag("c", "s", T0, None, None)
     only_model = '{"client":"c","session":"s","created_at":"2026-11-16T10:00:00Z","model":"opus"}'
@@ -328,7 +328,7 @@ def test_bind_writes_the_tag_when_the_chat_file_exists(root: Path) -> None:
         assert current is not None and current.title == "Fix the build"
         assert current.last_modified == T0 + timedelta(minutes=5)
 
-        # After a restart, the tag gives the same session (DESIGN.md, section 6.1).
+        # After a restart, the tag gives the same session.
         later = make(store, root)
         found = await later.list()
         assert [(r.id, r.client, r.workspace, r.claude_session_id, r.created_at) for r in found] == [
@@ -585,7 +585,7 @@ def test_bind_repairs_an_older_tag_of_the_session(root: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Fallback search in the whole chat files (decision G1a)
+# Fallback search in the whole chat files
 # ---------------------------------------------------------------------------
 
 def test_fallback_finds_a_tag_out_of_the_tail_and_writes_it_again(root: Path) -> None:
@@ -873,7 +873,7 @@ def test_sdk_store_reads_the_last_tag_of_the_whole_file(home: Path, root: Path) 
         await store.tag_chat(chat, "first")
         await store.tag_chat(chat, "second")
         assert await store.read_file_tag(chat) == "second"
-        await store.tag_chat(chat, None)                      # decision C4a
+        await store.tag_chat(chat, None)
         assert await store.read_file_tag(chat) is None
         info = await store.get_chat(chat)
         assert info is not None and info.tag is None and info.size == file.stat().st_size

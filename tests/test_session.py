@@ -1,4 +1,4 @@
-"""Tests of the Claude Code processes of the sessions (DESIGN.md, sections 5 and 7.2; DESIGN.md 7.2, 7.3)."""
+"""Tests of the Claude Code processes of the sessions."""
 from __future__ import annotations
 
 import asyncio
@@ -227,7 +227,7 @@ def lines() -> Iterator[Lines]:
 
 
 # ---------------------------------------------------------------------------
-# Start and end of a process (DESIGN.md, section 5)
+# Start and end of a process
 # ---------------------------------------------------------------------------
 
 def test_protocol_is_implemented(root: Path) -> None:
@@ -372,7 +372,7 @@ def test_slash_commands(root: Path) -> None:
         assert [r["message"] for r in replies] == ["Done.", "Set model to `Sonnet` for this session only",
                                                   "Unknown command /status"]
         assert all(r["language"] == "en" for r in replies)
-        assert rig.config["claude.model"] == "sonnet"                    # section 5
+        assert rig.config["claude.model"] == "sonnet"
         for name, body in drain(sub):
             messages.validate_event(name, body)
         await rig.sessions.shutdown()
@@ -407,7 +407,7 @@ def test_sessions_work_in_parallel(root: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Resume (DESIGN.md, section 7.2) and new Claude chats (DESIGN.md, section 5, decision C4)
+# Resume and new Claude chats
 # ---------------------------------------------------------------------------
 
 def test_resume_after_the_grace(root: Path) -> None:
@@ -489,7 +489,7 @@ def test_clear_binds_the_new_claude_chat(root: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Watchdog (DESIGN.md, section 7.2; decisions D1 to D3)
+# Watchdog
 # ---------------------------------------------------------------------------
 
 def test_crash_with_a_command_fails_it_and_resumes(root: Path, lines: Lines) -> None:
@@ -611,7 +611,7 @@ def test_failed_start_fails_the_command(root: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Silence restart (DESIGN.md, section 7.3)
+# Silence restart
 # ---------------------------------------------------------------------------
 
 def test_silence_restart_ends_only_the_silent_process(root: Path, lines: Lines) -> None:
@@ -644,7 +644,7 @@ def test_silence_restart_ends_only_the_silent_process(root: Path, lines: Lines) 
 
 
 # ---------------------------------------------------------------------------
-# Interrupt (decision B5) and delete (DESIGN.md, section 6.1)
+# Interrupt and delete
 # ---------------------------------------------------------------------------
 
 def test_interrupt(root: Path) -> None:

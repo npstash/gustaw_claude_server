@@ -1,8 +1,8 @@
-"""The agent API of the server (DESIGN.md, section 6.1).
+"""The agent API of the server.
 
 HTTP with no TLS and no authentication. The Agent Broker calls it on the local machine.
 Each answer body is checked against the schema of the Agent Broker.
-The streams send no heartbeat: the connection is local (DESIGN of the Agent Broker, section 6.1.2).
+The streams send no heartbeat: the connection is local.
 """
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ class Api:
         except WorkspaceNotFoundError as exc:
             if self.server.catalogue.root_error is not None:
                 # The ERROR line of the start came before the Agent Broker opened the agent stream.
-                # This line goes to the agent stream now (decision B4).
+                # This line goes to the agent stream now.
                 log.error("POST /sessions is refused: the workspace root is not usable: %s", exc)
             return _error(404, "workspace_not_found", str(exc))
         except (InvalidWorkspaceError, ValueError, messages.MessageError) as exc:

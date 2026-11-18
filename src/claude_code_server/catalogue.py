@@ -1,8 +1,8 @@
-"""The sessions of the agent API and the session store of Claude Code (DESIGN.md, sections 6.1 and 8.1).
+"""The sessions of the agent API and the session store of Claude Code.
 
-A session of the agent API has its own ID (DESIGN.md, section 6.1). Its current Claude chat carries a
-tag with that ID (decision C1). A new session lives only in memory until Claude Code gives a
-Claude session ID (decision C2). The server keeps no file of its own (DESIGN.md, section 5).
+A session of the agent API has its own ID. Its current Claude chat carries a
+tag with that ID. A new session lives only in memory until Claude Code gives a
+Claude session ID. The server keeps no file of its own.
 """
 from __future__ import annotations
 
@@ -50,11 +50,11 @@ def iso(moment: datetime) -> str:
 
 
 # ---------------------------------------------------------------------------
-# The tag of a Claude chat (decisions C1 and M1a)
+# The tag of a Claude chat
 # ---------------------------------------------------------------------------
 
 TAG_KEYS = frozenset({"client", "session", "created_at"})
-SETTING_KEYS = frozenset({"model", "effort"})     # optional: a tag of step 2 does not have them
+SETTING_KEYS = frozenset({"model", "effort"})     # optional: an older tag does not have them
 
 
 @dataclass(frozen=True)
@@ -115,7 +115,7 @@ class ChatInfo:
     session_id: str                 # the Claude session ID
     cwd: str | None                 # the working folder of the chat
     tag: str | None                 # the raw tag text
-    title: str | None               # the custom title, else the summary of the SDK (decision C5)
+    title: str | None               # the custom title, else the summary of the SDK
     created_at: datetime | None
     last_modified: datetime
     size: int | None = None         # the size of the chat file in bytes
@@ -145,7 +145,7 @@ class ChatStore(Protocol):
         ...
 
     async def read_file_tag(self, session_id: str) -> str | None:
-        """Give the last tag of the whole chat file (decision G1a).
+        """Give the last tag of the whole chat file.
 
         Give None for no tag, a cleared tag or no file. Raise ChatStoreError on a read failure.
         """
@@ -285,11 +285,11 @@ class SessionRecord:
     workspace: str                  # the relative form, e.g. x; "." for the root
     workspace_path: Path
     created_at: datetime
-    claude_session_id: str | None   # None while the session is only in memory (decision C2)
+    claude_session_id: str | None   # None while the session is only in memory
     title: str | None
     last_modified: datetime
-    model: str | None               # None: the value of claude.model (decision M1a)
-    effort: str | None              # None: the value of claude.effort (decision M1a)
+    model: str | None               # None: the value of claude.model
+    effort: str | None              # None: the value of claude.effort
 
 
 class SessionNotFoundError(KeyError):
@@ -316,7 +316,7 @@ class SessionCatalogue(Protocol):
 
     @property
     def root_error(self) -> str | None:
-        """The reason why WORKSPACE_ROOT is not usable, or None (decision B4)."""
+        """The reason why WORKSPACE_ROOT is not usable, or None."""
         ...
 
     async def create(self, client: str | None, workspace: str, force: bool) -> SessionRecord:
@@ -340,7 +340,7 @@ class SessionCatalogue(Protocol):
         ...
 
     async def set_setting(self, session_id: str, name: SettingName, value: str | None) -> None:
-        """Keep the model or the effort of the session in its tag (decisions M1a, M3).
+        """Keep the model or the effort of the session in its tag.
 
         Raise SessionNotFoundError. A failed tag write is logged; the next bind writes the tag again.
         """
@@ -372,7 +372,7 @@ class _Entry:
     model: str | None = None
     effort: str | None = None
     tagged: bool = False                                # the tag of the current chat is written
-    old_chats: set[str] = field(default_factory=set)    # earlier chats with a tag to clear (decision C4a)
+    old_chats: set[str] = field(default_factory=set)    # earlier chats with a tag to clear
 
 
 @dataclass(frozen=True)
@@ -385,7 +385,7 @@ class Catalogue:
     """The sessions of the agent API over a ChatStore. Implements SessionCatalogue.
 
     ``root`` is WORKSPACE_ROOT. If it is not usable, the catalogue logs an ERROR, lists no
-    session, and ``create`` raises WorkspaceNotFoundError with the reason (decision B4).
+    session, and ``create`` raises WorkspaceNotFoundError with the reason.
     """
 
     def __init__(
@@ -506,7 +506,7 @@ class Catalogue:
             return True
 
     async def bind(self, session_id: str, claude_session_id: str) -> None:
-        """Bind the current Claude chat to the session (decisions C1, C3 and C4a).
+        """Bind the current Claude chat to the session.
 
         Call it each time a Claude session ID is known, also with the same ID. It writes the tag
         if it is missing or different, e.g. before Claude Code wrote the chat file. It clears the
@@ -590,7 +590,7 @@ class Catalogue:
         return True
 
     async def _clear_old(self, entry: _Entry) -> None:
-        """Clear the tags of the earlier chats (decision C4a). Each one becomes a session of its own (C3)."""
+        """Clear the tags of the earlier chats. Each one becomes a session of its own (C3)."""
         for chat_id in sorted(entry.old_chats):
             try:
                 await self._store.tag_chat(chat_id, None)
@@ -614,7 +614,7 @@ class Catalogue:
         return claimed
 
     def _from_chat(self, chat: ChatInfo, claimed: set[str]) -> _Found | None:
-        """Give the session of a stored chat, or None if the chat is not listed (decisions C3, C6).
+        """Give the session of a stored chat, or None if the chat is not listed.
 
         ``claimed`` is the result of _claimed.
         """
@@ -643,7 +643,7 @@ class Catalogue:
         A chat with a tag can have a newer chat with the same tag. Only the search in all chats
         finds the newest one. A chat with the tag wins over the untagged chat with the ID itself
         (C3): after /clear, the old chat of a C3 session has no tag (C4a), but its ID is the session ID.
-        If no chat has the tag in the tail of its file, search the whole files (decision G1a).
+        If no chat has the tag in the tail of its file, search the whole files.
         Do this also if only the untagged chat with the ID matches: the new chat of a C3 session
         after /clear can have its tag out of the tail.
         """
@@ -672,7 +672,7 @@ class Catalogue:
 
     async def _search_files(self, session_id: str, chats: builtins.list[ChatInfo],
                             claimed: set[str]) -> _Found | None:
-        """Find the session in the whole files of the untagged chats (decision G1a). Write the tag again.
+        """Find the session in the whole files of the untagged chats. Write the tag again.
 
         The SDK reads a tag only from the last 64 KB of a chat file. Only the last tag line of a
         file counts: an empty tag line (C4a) or a different tag after it ends the binding. The

@@ -1,7 +1,6 @@
-"""Reproduction tests of the open risks of step 2 (sdd/TODO.md, "Open points of step 2").
+"""Reproduction tests of the open risks of the sessions.
 
-Each test asserts the correct behaviour. It fails today, thus it has ``xfail(strict=True)``
-(owner decision R1b). After a fix, the test passes and the strict mark fails the run. Then remove the mark.
+Each test asserts the correct behaviour. It fails today, thus it has ``xfail(strict=True)``. After a fix, the test passes and the strict mark fails the run. Then remove the mark.
 """
 from __future__ import annotations
 
@@ -39,7 +38,7 @@ def make(store: FakeChatStore, root: Path) -> Catalogue:
     return Catalogue(store, root, now=lambda: T0)
 
 
-@pytest.mark.xfail(strict=True, reason="risk: a lookup without a binding reads whole chat files; see sdd/TODO.md")
+@pytest.mark.xfail(strict=True, reason="risk: a lookup without a binding reads whole chat files")
 @pytest.mark.parametrize("known", [False, True], ids=["unknown-id", "untagged-chat"])
 def test_lookup_without_a_binding_reads_no_whole_file(root: Path, known: bool) -> None:
     """Look up an ID that no tag names: an unknown ID, or the ID of an untagged chat (C3)."""
@@ -56,8 +55,7 @@ def test_lookup_without_a_binding_reads_no_whole_file(root: Path, known: bool) -
     run(scenario)
 
 
-@pytest.mark.xfail(strict=True, reason="risk: an old chat with a failed tag clear brings a deleted session back; "
-                                       "see sdd/TODO.md")
+@pytest.mark.xfail(strict=True, reason="risk: an old chat with a failed tag clear brings a deleted session back")
 def test_deleted_session_stays_deleted_after_a_failed_clear(root: Path) -> None:
     store = FakeChatStore()
 
@@ -77,7 +75,7 @@ def test_deleted_session_stays_deleted_after_a_failed_clear(root: Path) -> None:
 
 
 @pytest.mark.xfail(strict=True, reason="risk: a session without model in its tag follows the default of the "
-                                       "configuration at each process start; see sdd/TODO.md")
+                                       "configuration at each process start")
 def test_new_session_keeps_the_default_model_of_its_creation(root: Path) -> None:
     async def scenario() -> None:
         rig = Rig(root)

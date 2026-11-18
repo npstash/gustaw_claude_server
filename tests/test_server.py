@@ -421,7 +421,7 @@ def test_interrupt_without_process_changes_nothing(tmp_path: Path) -> None:
 
     reply, started = run(scenario())
     assert reply == (200, {"session_state": "idle"})
-    assert started == 0                                 # decision B5: no process starts
+    assert started == 0                                 # no process starts
 
 
 def test_interrupt_of_a_running_command(tmp_path: Path) -> None:
@@ -734,7 +734,7 @@ def test_log_line_of_another_thread_goes_through_the_loop() -> None:
     assert hub.threads == [loop_thread]                  # the hub has no lock: only the loop thread calls it
 
 
-# --- the workspace root (decision B4) ----------------------------------------------------------
+# --- the workspace root ----------------------------------------------------------
 
 def test_invalid_root_gives_404_and_an_error_log(tmp_path: Path) -> None:
     missing = tmp_path / "no-such-root"
@@ -1038,7 +1038,7 @@ def test_no_tls_or_authentication_left_in_the_component() -> None:
     assert found == []
 
 
-# --- start without the broker schema (decision G5a) ---------------------------------------------
+# --- start without the broker schema ---------------------------------------------
 
 def test_missing_broker_schema_ends_the_start_with_exit_code_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def missing() -> JsonObject:

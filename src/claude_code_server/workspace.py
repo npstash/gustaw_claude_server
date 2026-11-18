@@ -1,4 +1,4 @@
-"""The workspace root and the workspace folders of the sessions (DESIGN.md, section 5; DESIGN.md, section 6.1).
+"""The workspace root and the workspace folders of the sessions.
 
 A workspace is the root itself or one folder directly below the root.
 """
@@ -110,7 +110,7 @@ def _name(workspace: str) -> str:
 
 
 def resolve(root: Path, workspace: str, force: bool) -> tuple[str, Path]:
-    """Give the relative form and the path of a workspace (decision C7).
+    """Give the relative form and the path of a workspace.
 
     ``root`` is the result of check_root. ``x``, ``/x`` and ``./x`` give ``root/x``.
     ``/`` and ``.`` give the root. An empty text is not valid. With ``force``, make the one
@@ -142,7 +142,7 @@ def resolve(root: Path, workspace: str, force: bool) -> tuple[str, Path]:
 def relative(root: Path, cwd: str) -> str | None:
     """Give the relative form of the working folder of a chat.
 
-    Give None if the folder is outside the root or more than one level below it (decision C6).
+    Give None if the folder is outside the root or more than one level below it.
     """
     if not cwd:
         return None

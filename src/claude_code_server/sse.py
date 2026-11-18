@@ -1,4 +1,4 @@
-"""Server-Sent Events of the agent API (DESIGN.md, section 8.2).
+"""Server-Sent Events of the agent API.
 
 Each event has the field ``event`` (the type) and one ``data`` line with a JSON body. Events have no ``id``.
 """

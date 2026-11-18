@@ -1,6 +1,6 @@
 """The secrets of the server. The only source is the vault (maya/tools/auth).
 
-The configuration has this section (DESIGN.md, section 8.4)::
+The configuration has this section::
 
     credentials:
       vault: vault-claude_server

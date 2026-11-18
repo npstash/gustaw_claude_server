@@ -1,4 +1,4 @@
-# Docker Compose of the Claude server (DESIGN.md, section 9.4).
+# Docker Compose of the Claude server.
 # update.sh builds the image and runs this file. It sets these variables:
 #   CLAUDE_SERVER_VAULT   the folder of vault-claude_server on the host (found with dependencies.txt)
 #   HOST_UID, HOST_GID    the user of the clone on the host

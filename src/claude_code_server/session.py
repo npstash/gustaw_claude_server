@@ -1,4 +1,4 @@
-"""The Claude Code processes of the sessions (DESIGN.md, section 5; DESIGN.md, sections 5, 7.2 and 7.3).
+"""The Claude Code processes of the sessions.
 
 `Sessions` holds one `process.SessionProcess` for each session that the server used since its
 start. It starts a process at the first stream or the first command of a session. It runs the
@@ -48,7 +48,7 @@ class SessionManager(Protocol):
     """
 
     def state(self, session_id: str) -> SessionState:
-        """Give the state of a session. A session with no process is ``idle`` (decision D1)."""
+        """Give the state of a session. A session with no process is ``idle``."""
         ...
 
     def open_sessions(self) -> int:
@@ -72,7 +72,7 @@ class SessionManager(Protocol):
         ...
 
     async def silence_check(self) -> None:
-        """Run the silence check of all processes until the task is cancelled (DESIGN.md, section 7.3)."""
+        """Run the silence check of all processes until the task is cancelled."""
         ...
 
     async def heartbeat(self, extra: Callable[[], str] | None = None) -> None:
@@ -90,8 +90,8 @@ class Sessions(SessionManager):
     The constructor sets the stream listener of the hub and the state source of the catalogue.
     ``get`` gives a configuration value. ``env`` gives the environment of Claude Code: put no
     HOME and no CLAUDE_CONFIG_DIR into it (see catalogue.SdkChatStore). ``set_config`` saves the
-    value of a ``/model`` or ``/effort`` slash command as the default of new sessions (decision M3).
-    A change of ``claude.model`` or ``claude.effort`` does not change the open sessions (decision M2a).
+    value of a ``/model`` or ``/effort`` slash command as the default of new sessions.
+    A change of ``claude.model`` or ``claude.effort`` does not change the open sessions.
     ``client_factory``, ``clock`` and ``sleep`` are for tests.
     """
 

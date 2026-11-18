@@ -2,7 +2,7 @@
 
 The server has default values (committed, in the image) and local values (.local_assets/ of the
 project, on the host). A local value replaces the default value of the same key. A change from the
-API goes only into the local file (DESIGN.md, section 8.3).
+API goes only into the local file.
 
 A key is a dotted path, for example ``segmenter.silence_timeout_ms``. A leaf is a
 value that is not a mapping. A list is a leaf.
