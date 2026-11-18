@@ -193,7 +193,7 @@ flowchart TD
 - A change of `claude.model` or `claude.effort` by `PUT /config/{key}` changes only the default for new sessions. It does not change the process of an open session. A session with `null` in its tag uses the new default at its next process start. `/model` and `/effort` in a session change that session (its tag) and the default.
 - `claude.git_credentials` applies at the next git operation: the helper reads the configuration file each time. It gets the vault home from the start of the server.
 - `language.default` applies to a session at its first process after the start of the server, and at `/clear`.
-- EXTRA_APT_PACKAGES comes from the file `.env` in the project folder (not committed). Docker Compose reads it.
+- EXTRA_APT_PACKAGES and CLAUDE_SERVER_WORKSPACES come from the file `.env` in the project folder (not committed). Docker Compose reads EXTRA_APT_PACKAGES. `update.sh` reads CLAUDE_SERVER_WORKSPACES.
 
 **Command line.** `run.sh test` runs the tests in a venv. CI uses it.
 
@@ -485,9 +485,9 @@ The target machine is nuc15: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, U
 | --- | --- |
 | `.local_assets/` → the same path in `/workspace` | State folder |
 | The folder of VAULT on the host → `/workspace/vaults/vault-claude_server` | Vault |
-| `../../../../claude-code` → WORKSPACE_ROOT (`/workspaces`) | Workspaces |
+| CLAUDE_SERVER_WORKSPACES (default `../../../../claude-code`) → WORKSPACE_ROOT (`/workspaces`) | Workspaces |
 
-- The host path of the workspaces is a fixed path, relative to the project folder: the folder `claude-code` next to the folder of the workspace repository. The vault has no fixed path: `update.sh` finds it with `dependencies.txt` and gives it to Compose.
+- The host path of the workspaces is CLAUDE_SERVER_WORKSPACES in `.env`. A relative path is relative to the project folder. The default is the folder `claude-code` next to the folder of the workspace repository. The vault has no fixed path: `update.sh` finds it with `dependencies.txt` and gives it to Compose.
 
 ## 10. Architecture decisions
 

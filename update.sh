@@ -68,6 +68,16 @@ main() {
     HOST_UID="$(id -u)"
     HOST_GID="$(id -g)"
     printf 'update: compose variable CLAUDE_SERVER_VAULT=%s\n' "$CLAUDE_SERVER_VAULT"
+    # The host folder of the workspaces: CLAUDE_SERVER_WORKSPACES in .env, else the folder claude-code next to
+    # the folder of the workspace repository. A relative path is relative to the project folder.
+    local workspaces=""
+    if [[ -f "$project/.env" ]]; then
+        workspaces="$(sed -n 's/^CLAUDE_SERVER_WORKSPACES=//p' "$project/.env" | tail -n 1)"
+    fi
+    workspaces="${workspaces:-../../../../claude-code}"
+    [[ "$workspaces" == /* ]] || workspaces="$project/$workspaces"
+    export CLAUDE_SERVER_WORKSPACES="$workspaces"
+    printf 'update: compose variable CLAUDE_SERVER_WORKSPACES=%s\n' "$CLAUDE_SERVER_WORKSPACES"
 
     # 4. Build the image from the committed code, not from the work tree.
     note "build the image from the commit $(git_ rev-parse --short=12 HEAD)"
@@ -86,7 +96,7 @@ main() {
         find "$context" -exec touch -h -d @0 {} +
     fi
     # The folders of the mounts of compose.yaml. Make them here: Docker would make them as root.
-    act mkdir -p "$project/.local_assets/home" "$project/../../../../claude-code"
+    act mkdir -p "$project/.local_assets/home" "$CLAUDE_SERVER_WORKSPACES"
     export CLAUDE_SERVER_COMMIT CLAUDE_SERVER_COMMIT_DATE CLAUDE_SERVER_COMMIT_SUBJECT
     CLAUDE_SERVER_COMMIT="$(git_ rev-parse --short=12 HEAD)"
     CLAUDE_SERVER_COMMIT_DATE="$(git_ log -1 --format=%cI)"
