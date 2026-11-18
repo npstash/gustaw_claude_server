@@ -127,6 +127,10 @@ flowchart TD
 | --- | --- |
 | `api` | The agent API (section 6.1) and the streams. No TLS and no authentication. Checks each message against the schema of the Agent Broker. Sends no heartbeat. |
 | `session` | The Claude sessions: create, list, read, delete. One Claude Code process for each open session: start, resume, end after SESSION_CLOSE_GRACE (60 s). Commands, interrupt, slash commands, permissions. One command at a time in each session. The watchdog of each process: resume after a crash, silence restart. The session store of Claude Code holds the sessions, their workspaces and their tags (section 8.1). The server keeps no file of its own. |
+| `catalogue` | The sessions and their tags in the session store of Claude Code: create, find, bind, list, delete (section 8.1). |
+| `process` | The Claude Code process of one open session: start, resume, commands, slash commands, the watchdog and the silence restart (sections 7.2, 7.3 and 7.6). |
+| `workspace` | The workspace root and the workspace folder of a session. |
+| `jsontypes` | The types of JSON values. |
 | `hub` | Sends the events of a session to each stream of that session. Keeps the last reply of each session for REPLY_REPLAY (600 s) ([DESIGN of the Agent Broker][broker], section 12). Sends the notices and the log events on the agent stream. |
 | `status` | Makes the short status texts from tool use and text blocks. Makes the approval log lines. |
 | `language` | Detects the language of each reply with `lingua-language-detector`. |
@@ -205,6 +209,10 @@ flowchart TD
 | --- | --- | --- |
 | `api` | aiohttp application with the routes of the agent API | `app` |
 | `session` | Create, list, read and delete a session; open and close the process of a session; run a command, interrupt, silence check, heartbeat; state of each session | `api`, `app` |
+| `catalogue` | Create, find, bind, list and delete a session; set its model and effort | `session` |
+| `process` | Open and close the process of a session; run a command, interrupt, silence check | `session` |
+| `workspace` | Check the workspace root; resolve the workspace of a session | `catalogue` |
+| `jsontypes` | The JSON value types | all |
 | `hub` | Subscribe to a session or to the agent stream, publish, state, status, reply, notice, log; last reply of each session | `api`, `session` |
 | `status` | Status text of a tool, a retry or a stream event; approval line | `session` |
 | `language` | Update the reply language from a text; reset to the default | `session` |
