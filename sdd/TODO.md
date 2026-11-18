@@ -4,15 +4,11 @@ Each item is open. When an item is done, remove it and record the decisions in [
 
 ## Deployment
 
-- Not tested: a Docker build, a run of `update.sh` without `--dry-run`, and the server on nuc15.
-- Enrol nuc15 in `vault-claude_server` (section "Vault" below). Then run `update.sh` on nuc15.
-- Stop the server container of voice_code on nuc15 before the first start. Both use the container name `claude_code_server` and the port SERVER_PORT (38444).
-- The session store of Claude Code is in `.local_assets/home/`. Copy the store of voice_code (`components/claude_code_server/.local_assets/home/` on nuc15) before the first start, so that the sessions stay.
 - CI fails while the repository of the Agent Broker is private: the tests that need the schema or the provider cannot run.
 
 ## Vault `vault-claude_server`
 
-- Enrolled clones: `auto-razer18-nestor-personal_worksp-20261117`. Enrol nuc15.
+- Enrolled clones: `auto-razer18-nestor-personal_worksp-20261117`, `auto-nuc15-nestor-vaultclaude_serve-20261118`.
 - Copied systems: `Claude Code voice_code 01` and `GitHub npstash/all 01` from `vault-voice_code`. voice_code deletes it in `vault-voice_code` after the server runs on nuc15 with this vault.
 
 ## Short replies are spoken twice
