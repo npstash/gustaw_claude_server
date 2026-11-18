@@ -41,7 +41,7 @@ def make(store: FakeChatStore, root: Path) -> Catalogue:
 @pytest.mark.xfail(strict=True, reason="risk: a lookup without a binding reads whole chat files")
 @pytest.mark.parametrize("known", [False, True], ids=["unknown-id", "untagged-chat"])
 def test_lookup_without_a_binding_reads_no_whole_file(root: Path, known: bool) -> None:
-    """Look up an ID that no tag names: an unknown ID, or the ID of an untagged chat (C3)."""
+    """Look up an ID that no tag names: an unknown ID, or the ID of an untagged chat."""
     store = FakeChatStore()
     chat = store.add(root)
     store.add(root)
@@ -82,7 +82,7 @@ def test_new_session_keeps_the_default_model_of_its_creation(root: Path) -> None
         sid = await rig.create()
         await rig.command(sid, "first")
         tag = decode_tag(rig.store.chats[rig.clients[0].session_id].tag)
-        assert tag is not None and (tag.model, tag.effort) == ("opus", "medium")      # decision R2a
+        assert tag is not None and (tag.model, tag.effort) == ("opus", "medium")
         await rig.timer.advance(61)                          # the grace ends the process
         assert rig.sessions.open_sessions() == 0
         rig.config["claude.model"], rig.config["claude.effort"] = "sonnet", "high"

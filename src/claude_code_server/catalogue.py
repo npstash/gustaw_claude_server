@@ -76,7 +76,7 @@ def encode_tag(tag: Tag) -> str:
 
 
 def decode_tag(text: str | None) -> Tag | None:
-    """Give the tag of a tag text. Give None for a text that is not in the format of C1 and M1a."""
+    """Give the tag of a tag text. Give None for a text that is not in the format of the tag."""
     if not text:
         return None
     try:
@@ -196,7 +196,7 @@ def last_file_tag(session_id: str) -> str | None:
 
 
 def _better(item: _Found, known: _Found) -> bool:
-    """A chat with the tag of the session wins over its untagged chat (C3). Then the newest chat wins."""
+    """A chat with the tag of the session wins over its untagged chat. Then the newest chat wins."""
     return (item.tagged, item.record.last_modified) > (known.tagged, known.record.last_modified)
 
 
@@ -590,7 +590,7 @@ class Catalogue:
         return True
 
     async def _clear_old(self, entry: _Entry) -> None:
-        """Clear the tags of the earlier chats. Each one becomes a session of its own (C3)."""
+        """Clear the tags of the earlier chats. Each one becomes a session of its own."""
         for chat_id in sorted(entry.old_chats):
             try:
                 await self._store.tag_chat(chat_id, None)
@@ -642,9 +642,9 @@ class Catalogue:
 
         A chat with a tag can have a newer chat with the same tag. Only the search in all chats
         finds the newest one. A chat with the tag wins over the untagged chat with the ID itself
-        (C3): after /clear, the old chat of a C3 session has no tag (C4a), but its ID is the session ID.
+       : after /clear, the old chat of a session of an untagged chat has no tag, but its ID is the session ID.
         If no chat has the tag in the tail of its file, search the whole files.
-        Do this also if only the untagged chat with the ID matches: the new chat of a C3 session
+        Do this also if only the untagged chat with the ID matches: the new chat of a session of an untagged chat
         after /clear can have its tag out of the tail.
         """
         if self._root is None:
@@ -675,11 +675,11 @@ class Catalogue:
         """Find the session in the whole files of the untagged chats. Write the tag again.
 
         The SDK reads a tag only from the last 64 KB of a chat file. Only the last tag line of a
-        file counts: an empty tag line (C4a) or a different tag after it ends the binding. The
+        file counts: an empty tag line or a different tag after it ends the binding. The
         search reads a file again only after a change of the file.
         """
         root = self._root
-        # The API session IDs are UUIDs. The ID of a chat with a tag is not an API session ID (C3).
+        # The API session IDs are UUIDs. The ID of a chat with a tag is not an API session ID.
         if root is None or not _is_uuid(session_id) or any(
                 chat.session_id == session_id and decode_tag(chat.tag) is not None for chat in chats):
             return None

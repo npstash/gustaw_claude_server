@@ -323,7 +323,7 @@ def test_command_starts_the_process_and_the_answer_does_not_wait(root: Path) -> 
         assert reply.body["message"] == "All good. The file is fixed."
         assert rig.sessions.state(sid) == "idle"
         record = await rig.catalogue.get(sid)
-        assert record is not None and record.claude_session_id == client.session_id   # bound (C2)
+        assert record is not None and record.claude_session_id == client.session_id   # bound
         await rig.sessions.shutdown()
     run(scenario)
 
@@ -428,7 +428,7 @@ def test_stored_chat_is_resumed_and_tagged(root: Path) -> None:
     async def scenario() -> None:
         rig = Rig(root)
         (root / "x").mkdir()
-        chat = rig.store.add(root / "x")        # a chat with no tag: its ID is the session ID (C3)
+        chat = rig.store.add(root / "x")        # a chat with no tag: its ID is the session ID
         await rig.command(chat, "hello")
         assert rig.clients[0].options.resume == chat
         assert rig.store.tags_written and rig.store.tags_written[-1][0] == chat
@@ -456,7 +456,7 @@ def test_failed_resume_gives_a_new_chat_and_sends_the_command(root: Path, lines:
         assert lines.find("claude_session", logging.WARNING, f"Session {old}: resume of the Claude session {old}")
         record = await rig.catalogue.get(old)
         assert record is not None and record.id == old and record.claude_session_id == new_client.session_id
-        assert rig.store.deleted == [] and old in rig.store.chats   # C4a: the old chat stays
+        assert rig.store.deleted == [] and old in rig.store.chats   # the old chat stays
         assert decode_tag(rig.store.chats[new_client.session_id].tag) == Tag(None, old, T0)
         await rig.sessions.shutdown()
     run(scenario)
@@ -480,7 +480,7 @@ def test_clear_binds_the_new_claude_chat(root: Path) -> None:
         await rig.command(sid, "/clear")
         record = await rig.catalogue.get(sid)
         assert record is not None and record.id == sid and record.claude_session_id == new_id
-        assert rig.store.cleared == [first] and first in rig.store.chats    # C4a
+        assert rig.store.cleared == [first] and first in rig.store.chats
         await rig.timer.advance(61)
         await rig.subscribe(sid)
         assert rig.clients[-1].options.resume == new_id
@@ -539,7 +539,7 @@ def test_crash_with_no_user_restarts_nothing(root: Path) -> None:
         assert len(rig.clients) == 1 and rig.sessions.open_sessions() == 0
         assert rig.sessions.state(sid) == "idle"
         assert rig.hub.noticed == []
-        await rig.subscribe(sid)                        # D3: the next stream resumes
+        await rig.subscribe(sid)                        # the next stream resumes
         assert len(rig.clients) == 2 and rig.clients[1].options.resume == claude_id
         await rig.sessions.shutdown()
     run(scenario)
@@ -565,14 +565,14 @@ def test_backoff_give_up_and_restart_by_a_command(root: Path, lines: Lines) -> N
         assert texts(drain(sub))[-1] == NOTICE_GAVE_UP
         assert lines.find("watchdog", logging.ERROR, "no more restarts")
         await rig.unsubscribe(sub)
-        sub = await rig.subscribe(sid)                  # D2: a stream starts nothing
+        sub = await rig.subscribe(sid)                  # a stream starts nothing
         assert len(rig.clients) == 4
         assert drain(sub) == [("state", {"session": sid, "state": "stopped"})]
         command, answer = await rig.command(sid, "again")
         assert answer == "accepted" and len(rig.clients) == 5
         assert rig.clients[-1].prompts == ["again"]
         assert rig.sessions.state(sid) == "idle"
-        for delay in (1, 5, 30):                        # D2: a fresh failure count
+        for delay in (1, 5, 30):                        # a fresh failure count
             rig.clients[-1].crash()
             await rig.timer.advance(delay)
         assert len(rig.clients) == 8 and rig.sessions.state(sid) == "idle"
@@ -711,7 +711,7 @@ def test_delete_of_a_session_with_no_process(root: Path) -> None:
 # ---------------------------------------------------------------------------
 
 def test_configuration_change_does_not_change_the_open_sessions(root: Path) -> None:
-    """Decision M2a: claude.model and claude.effort are only the defaults of the next process starts."""
+    """Claude.model and claude.effort are only the defaults of the next process starts."""
     async def scenario() -> None:
         rig = Rig(root)
         first = await rig.create("a")
@@ -730,7 +730,7 @@ def test_configuration_change_does_not_change_the_open_sessions(root: Path) -> N
 
 
 def test_slash_setting_changes_only_its_session_and_the_default(root: Path) -> None:
-    """Decision M3: /model and /effort go into the tag of the session and into the configuration."""
+    """/model and /effort go into the tag of the session and into the configuration."""
     async def scenario() -> None:
         rig = Rig(root)
 
@@ -759,7 +759,7 @@ def test_slash_setting_changes_only_its_session_and_the_default(root: Path) -> N
         chat_b = rig.store.chats[client_b.session_id]
         assert decode_tag(chat_b.tag) == Tag("voice_code", second, T0, None, None)
 
-        # The next process of a session uses the values of its tag, else the configuration (M1a).
+        # The next process of a session uses the values of its tag, else the configuration.
         rig.config["claude.model"], rig.config["claude.effort"] = "haiku", "max"
         await rig.timer.advance(61)
         assert rig.sessions.open_sessions() == 0
@@ -852,7 +852,7 @@ def test_language_of_each_session(root: Path) -> None:
 
 
 def test_language_stays_after_the_end_of_the_process(root: Path) -> None:
-    """Decision G4b: a new process does not reset the reply language."""
+    """A new process does not reset the reply language."""
     async def scenario() -> None:
         rig = Rig(root)
         rig.behaviour.answer = polish_or_english
@@ -870,7 +870,7 @@ def test_language_stays_after_the_end_of_the_process(root: Path) -> None:
 
 
 def test_language_resets_only_for_a_new_chat(root: Path) -> None:
-    """Decision G4b: /clear resets the reply language. A failed resume keeps it."""
+    """/clear resets the reply language. A failed resume keeps it."""
     async def scenario() -> None:
         rig = Rig(root)
         new_id = str(uuid.uuid4())
@@ -907,7 +907,7 @@ def test_language_resets_only_for_a_new_chat(root: Path) -> None:
 # ---------------------------------------------------------------------------
 
 def test_failed_start_with_a_resume_keeps_the_chat(root: Path) -> None:
-    """An error that is not the error text of a failed resume does not make a new chat (C4)."""
+    """An error that is not the error text of a failed resume does not make a new chat."""
     async def scenario() -> None:
         rig = Rig(root)
         (root / "x").mkdir()
@@ -964,7 +964,7 @@ def test_command_during_the_end_of_a_crashed_process(root: Path) -> None:
         gate = asyncio.Event()
         rig.behaviour.disconnect_gate = gate
         first.crash()
-        await settle()                                  # D3; the end of the process waits in disconnect
+        await settle()                                  # the end of the process waits in disconnect
         command, answer = await rig.command(sid, "second")
         assert answer == "accepted"
         gate.set()

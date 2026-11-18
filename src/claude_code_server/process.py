@@ -151,7 +151,7 @@ class SessionProcess:
         self.current: Command | None = None
         self.last_command_id: str | None = None
         self.claude_session_id: str | None = None
-        # The reply language stays for the life of the server. Only a new Claude chat resets it (G4b).
+        # The reply language stays for the life of the server. Only a new Claude chat resets it.
         self.language = ReplyLanguage(self._str("language.default"),
                                       lambda: as_float("language.threshold", self._ctx.get("language.threshold")),
                                       context.detect)
@@ -242,7 +242,7 @@ class SessionProcess:
 
     def options(self, cwd: Path, resume: str | None, model: str | None = None,
                 effort: str | None = None) -> ClaudeAgentOptions:
-        """The options of Claude Code. A model or an effort of None gives the value of the configuration (M1a)."""
+        """The options of Claude Code. A model or an effort of None gives the value of the configuration."""
         session_id = self.session_id
         return ClaudeAgentOptions(
             cwd=str(cwd),
@@ -467,7 +467,7 @@ class SessionProcess:
         """Start a command. Return "accepted" or "duplicate". Raise Busy if the session is not idle.
 
         Without a process, the command starts it and the answer does not wait
-        for the start. In ``stopped``, a command starts the process with a new failure count (D2).
+        for the start. In ``stopped``, a command starts the process with a new failure count.
         """
         if command_id == self.last_command_id:
             return "duplicate"
@@ -656,7 +656,7 @@ class SessionProcess:
         self.check_close()
 
     async def _keep_setting(self, slash: Slash, reply: str) -> None:
-        """/model and /effort: keep the value in the tag of this session and in the configuration (M3).
+        """/model and /effort: keep the value in the tag of this session and in the configuration.
 
         The tag gives the value to the next process of this session. The configuration gives the
         default of new sessions. The other open sessions keep their values. The configuration
@@ -717,7 +717,7 @@ class SessionProcess:
             self._launch()
             return
         if command is None and self._streams() == 0:
-            # Decision D3: nobody uses the session. The next stream or command resumes it.
+            # Nobody uses the session. The next stream or command resumes it.
             watchdog_log.info("Session %s: Claude Code ended with no stream and no command: %s",
                               self.session_id, reason)
             self._set_state("idle")

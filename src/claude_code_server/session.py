@@ -60,7 +60,7 @@ class SessionManager(Protocol):
         ...
 
     async def interrupt(self, session_id: str) -> SessionState:
-        """Interrupt the running command. Give the state. No command or no process: no action (B5)."""
+        """Interrupt the running command. Give the state. No command or no process: no action."""
         ...
 
     async def delete(self, session_id: str) -> bool:

@@ -158,12 +158,12 @@ class Server:
     async def set_config(self, key: str, value: JsonValue) -> JsonValue:
         """Save a value from ``PUT /config/{key}``.
 
-        A model or an effort is only the default of new sessions. The open sessions keep their values (M2a).
+        A model or an effort is only the default of new sessions. The open sessions keep their values.
         """
         return self._store(key, value)
 
     def keep_config(self, key: str, value: JsonValue) -> JsonValue:
-        """Save the value of a ``/model`` or ``/effort`` slash command as the default of new sessions (M3)."""
+        """Save the value of a ``/model`` or ``/effort`` slash command as the default of new sessions."""
         return self._store(key, value)
 
     def request_exit(self, code: int) -> None:

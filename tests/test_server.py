@@ -245,7 +245,7 @@ def test_session_of_the_store_without_tag(tmp_path: Path) -> None:
             (root / "x").mkdir()
             outside = h.tmp / "outside"
             chat = h.store.add(root / "x", title="from the store")
-            h.store.add(outside)                          # C6: not under the root, not listed
+            h.store.add(outside)                          # not under the root, not listed
             return (chat, check("SessionList", await h.call("GET", "/sessions")),
                     check("Session", await h.call("GET", f"/sessions/{chat}")))
 
@@ -839,7 +839,7 @@ def test_workspace_root_keeps_the_start_value_until_restart(tmp_path: Path) -> N
 
 
 def test_model_and_effort_change_only_the_default(tmp_path: Path) -> None:
-    """Decision M2a: PUT /config does not change the open sessions. New processes use the new values."""
+    """PUT /config does not change the open sessions. New processes use the new values."""
     behaviour = Behaviour()
     behaviour.answer = answer_with("ok")
 
@@ -869,7 +869,7 @@ def test_model_and_effort_change_only_the_default(tmp_path: Path) -> None:
 
 
 def test_slash_setting_changes_its_session_and_the_default(tmp_path: Path) -> None:
-    """Decision M3: /effort typed in a session changes its tag and the configuration, not the other sessions."""
+    """/effort typed in a session changes its tag and the configuration, not the other sessions."""
     behaviour = Behaviour()
 
     def respond(client: FakeClient, prompt: str) -> list[Message]:
