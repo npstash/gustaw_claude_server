@@ -13,7 +13,7 @@ For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in [sdd/TOD
 ## Tests
 
 - CI (GitHub Actions of the repository gustaw_claude_server) runs `run.sh test`. It uses a fake SDK client, a fake session store and fake secrets. mypy strict runs as a test.
-- The tests cover only this project. A test of a dependency is an integration test. This project has no SRS, so it has no integration tests. The tests check each message against the schema of the Agent Broker: the schema is the declaration of the agent API.
+- The tests cover only this project. A test of a dependency is an integration test. This project has no SRS, so it has no integration tests. The tests check each message against the schema of the Agent Broker. `tests/test_agent_contract.py` runs the contract suite of the agent API from the client library of the Agent Broker against this server: the suite is part of the API and tests only this server.
 - The repository of the Agent Broker is private. CI cannot check it out. The tests that need the schema fail in CI.
 - A test that needs an element of the target environment has the pytest mark `target`. This project has no such test now.
 

@@ -12,9 +12,6 @@ Each item is open. When an item is done, remove it and record the decisions in [
 
 ## Vault `vault-claude_server`
 
-- The agent made the vault on 2026-11-17 for gustaw_claude_server. The owner asked for this. Master passphrase: `iduELp34GKUaRxV6PiQ5nzCAXU6gim-r`
-- Change the master passphrase with `change-passphrase`, then make a new master key with `rotate-master-key`. Run both in a terminal. The git history keeps `master.enc.key` with this passphrase, so a new passphrase alone is not sufficient.
-- Then remove the passphrase from this file.
 - Enrolled clones: `auto-razer18-nestor-personal_worksp-20261117`. Enrol nuc15.
 - Copied systems: `Claude Code voice_code 01` and `GitHub npstash/all 01` from `vault-voice_code`. voice_code deletes it in `vault-voice_code` after the server runs on nuc15 with this vault.
 
