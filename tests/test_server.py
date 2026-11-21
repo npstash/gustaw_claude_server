@@ -1001,6 +1001,16 @@ def test_git_credential_helper(tmp_path: Path) -> None:
     assert "GitHub npstash/all 01" in log_text and "ghp_token" not in log_text
 
 
+def test_git_credential_helper_runs_as_a_script() -> None:
+    import subprocess
+    import sys
+
+    helper = settings.PROJECT / "src" / "claude_code_server" / "git_credential.py"
+    result = subprocess.run([sys.executable, str(helper), "store"], input="protocol=https\nhost=github.com\n\n",
+                            capture_output=True, text=True, timeout=60, cwd="/")
+    assert result.returncode == 0, result.stderr
+
+
 def test_git_token_without_a_vault_reads_only_the_file(tmp_path: Path) -> None:
     from claude_code_server.git_credential import git_token
     from claude_code_server.secrets_proxy import SecretError

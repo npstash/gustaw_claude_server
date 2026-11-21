@@ -16,11 +16,11 @@ from typing import TextIO
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from claude_code_server import settings  # noqa: E402
-from .config import ConfigError, ConfigFile, StartValues  # noqa: E402
-from .dependencies import DependencyError  # noqa: E402
-from .session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV  # noqa: E402
-from . import dependencies, logs, secrets_proxy  # noqa: E402
+# Absolute imports: git starts this file as a script, without a parent package.
+from claude_code_server import dependencies, logs, secrets_proxy, settings  # noqa: E402
+from claude_code_server.config import ConfigError, ConfigFile, StartValues  # noqa: E402
+from claude_code_server.dependencies import DependencyError  # noqa: E402
+from claude_code_server.session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV  # noqa: E402
 
 
 def read_request(stream: Iterable[str]) -> dict[str, str]:
