@@ -4,6 +4,12 @@
 #   update.sh --dry-run    print the steps; run no git command and no Docker command that changes something
 # The script works on the repository that it is in. It does not switch the branch. It does not pull the
 # dependencies. It never prints a secret. It stops at the first error with a non-zero exit code.
+# The container runs as the user of this script. Its folders are the XDG folders of that user, below gustaw/claude_server.
+# The script writes the variables of compose.yaml into .env. The operator values are in config.env of the
+# configuration folder, one KEY=VALUE in each line:
+#   CLAUDE_SERVER_WORKSPACES   the absolute host folder of the workspaces (default: workspaces/ of the data folder)
+#   EXTRA_APT_PACKAGES         more Ubuntu packages for the image
+# A variable of the environment replaces the value of config.env.
 set -euo pipefail
 
 # The names of the dependencies in dependencies.txt that this script needs.
@@ -63,21 +69,26 @@ main() {
         esac
     done
 
-    # The variables of compose.yaml.
-    export CLAUDE_SERVER_VAULT="$vault_dir" HOST_UID HOST_GID
+    # The variables of compose.yaml. The user of this script is the user of the container.
+    [[ "$(id -u)" != "0" ]] || fail "do not run this script as root"
+    local home="${HOME:?HOME is not set}" service="gustaw/claude_server"
+    local config_dir="${XDG_CONFIG_HOME:-$home/.config}/$service"
+    local data_dir="${XDG_DATA_HOME:-$home/.local/share}/$service"
+    local state_dir="${XDG_STATE_HOME:-$home/.local/state}/$service"
+    local config_env="$config_dir/config.env"
+    export CLAUDE_SERVER_VAULT="$vault_dir" HOST_UID HOST_GID CLAUDE_SERVER_CONFIG_DIR="$config_dir" \
+        CLAUDE_SERVER_HOME_DIR="$data_dir/home" CLAUDE_SERVER_LOG_DIR="$state_dir/logs" \
+        CLAUDE_SERVER_WORKSPACES EXTRA_APT_PACKAGES
     HOST_UID="$(id -u)"
     HOST_GID="$(id -g)"
-    printf 'update: compose variable CLAUDE_SERVER_VAULT=%s\n' "$CLAUDE_SERVER_VAULT"
-    # The host folder of the workspaces: CLAUDE_SERVER_WORKSPACES in .env, else the folder claude-code next to
-    # the folder of the workspace repository. A relative path is relative to the project folder.
-    local workspaces=""
-    if [[ -f "$project/.env" ]]; then
-        workspaces="$(sed -n 's/^CLAUDE_SERVER_WORKSPACES=//p' "$project/.env" | tail -n 1)"
-    fi
-    workspaces="${workspaces:-../../../../claude-code}"
-    [[ "$workspaces" == /* ]] || workspaces="$project/$workspaces"
-    export CLAUDE_SERVER_WORKSPACES="$workspaces"
-    printf 'update: compose variable CLAUDE_SERVER_WORKSPACES=%s\n' "$CLAUDE_SERVER_WORKSPACES"
+    CLAUDE_SERVER_WORKSPACES="${CLAUDE_SERVER_WORKSPACES:-$(config_value CLAUDE_SERVER_WORKSPACES "$config_env")}"
+    CLAUDE_SERVER_WORKSPACES="${CLAUDE_SERVER_WORKSPACES:-$data_dir/workspaces}"
+    [[ "$CLAUDE_SERVER_WORKSPACES" == /* ]] || fail "CLAUDE_SERVER_WORKSPACES must be an absolute path"
+    EXTRA_APT_PACKAGES="${EXTRA_APT_PACKAGES:-$(config_value EXTRA_APT_PACKAGES "$config_env")}"
+    local var vars="HOST_UID HOST_GID CLAUDE_SERVER_VAULT CLAUDE_SERVER_CONFIG_DIR CLAUDE_SERVER_HOME_DIR CLAUDE_SERVER_LOG_DIR CLAUDE_SERVER_WORKSPACES EXTRA_APT_PACKAGES"
+    for var in $vars; do
+        printf 'update: compose variable %s=%s\n' "$var" "${!var}"
+    done
 
     # 4. Build the image from the committed code, not from the work tree.
     note "build the image from the commit $(git_ rev-parse --short=12 HEAD)"
@@ -96,7 +107,18 @@ main() {
         find "$context" -exec touch -h -d @0 {} +
     fi
     # The folders of the mounts of compose.yaml. Make them here: Docker would make them as root.
-    act mkdir -p "$project/.local_assets/home" "$CLAUDE_SERVER_WORKSPACES"
+    act mkdir -p "$CLAUDE_SERVER_CONFIG_DIR" "$CLAUDE_SERVER_HOME_DIR" "$CLAUDE_SERVER_LOG_DIR" "$CLAUDE_SERVER_WORKSPACES"
+    # Plain docker compose commands in the project folder read the same values from .env.
+    if [[ $dry -eq 1 ]]; then
+        printf 'update: would write %s\n' "$project/.env"
+    else
+        {
+            echo "# Written by update.sh. Do not edit: run update.sh again."
+            for var in $vars; do
+                printf '%s=%s\n' "$var" "${!var}"
+            done
+        } > "$project/.env"
+    fi
     export CLAUDE_SERVER_COMMIT CLAUDE_SERVER_COMMIT_DATE CLAUDE_SERVER_COMMIT_SUBJECT
     CLAUDE_SERVER_COMMIT="$(git_ rev-parse --short=12 HEAD)"
     CLAUDE_SERVER_COMMIT_DATE="$(git_ log -1 --format=%cI)"
@@ -107,6 +129,12 @@ main() {
     note "run the container"
     act docker compose --project-directory "$project" -f "$project/compose.yaml" up -d
     note "done"
+}
+
+# The value of KEY in a file of KEY=VALUE lines. Empty if the file or the key does not exist.
+config_value() {
+    [[ -f "$2" ]] || return 0
+    sed -n "s/^$1=//p" "$2" | tail -n 1
 }
 
 # The body is in a function, so that bash has read the whole script before the pull changes the file.

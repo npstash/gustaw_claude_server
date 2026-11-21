@@ -1,10 +1,12 @@
 # Docker Compose of the Claude server.
 # update.sh builds the image and runs this file. It sets these variables:
 #   CLAUDE_SERVER_VAULT   the folder of vault-claude_server on the host (found with dependencies.txt)
-#   HOST_UID, HOST_GID    the user of the clone on the host
+#   HOST_UID, HOST_GID    the user of update.sh on the host
+#   CLAUDE_SERVER_CONFIG_DIR, CLAUDE_SERVER_HOME_DIR, CLAUDE_SERVER_LOG_DIR   the XDG folders of that user
 #   CLAUDE_SERVER_COMMIT, CLAUDE_SERVER_COMMIT_DATE, CLAUDE_SERVER_COMMIT_SUBJECT   the commit of the image
-#   CLAUDE_SERVER_WORKSPACES   the host folder of the workspaces (from .env, else ../../../../claude-code)
-# The file .env of this folder gives the optional EXTRA_APT_PACKAGES and CLAUDE_SERVER_WORKSPACES.
+#   CLAUDE_SERVER_WORKSPACES   the host folder of the workspaces
+#   EXTRA_APT_PACKAGES    more Ubuntu packages for the image (optional)
+# update.sh also writes these variables, without the commit, into .env, for plain docker compose commands.
 # The server uses the host network. Its port is SERVER_PORT (default 38444). The Agent Broker restarts
 # the container by its name.
 name: claude_server
@@ -29,7 +31,11 @@ services:
     environment:
       HOME: /workspace/projects/gustaw/gustaw_claude_server/.local_assets/home
     volumes:
-      - ./.local_assets:/workspace/projects/gustaw/gustaw_claude_server/.local_assets
+      # The configuration folder: local.yaml. Read-write: PUT /config/{key} writes local.yaml.
+      - ${CLAUDE_SERVER_CONFIG_DIR:?run update.sh}:/workspace/projects/gustaw/gustaw_claude_server/.local_assets/config
+      # The home folder of Claude Code with the sessions.
+      - ${CLAUDE_SERVER_HOME_DIR:?run update.sh}:/workspace/projects/gustaw/gustaw_claude_server/.local_assets/home
+      - ${CLAUDE_SERVER_LOG_DIR:?run update.sh}:/workspace/projects/gustaw/gustaw_claude_server/.local_assets/logs
       # Read-write: the vault tool writes the access log of the vault.
       - ${CLAUDE_SERVER_VAULT:?run update.sh}:/workspace/vaults/vault-claude_server
       # The workspaces of Claude Code. update.sh sets the folder.

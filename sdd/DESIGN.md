@@ -193,7 +193,7 @@ flowchart TD
 - A change of `claude.model` or `claude.effort` by `PUT /config/{key}` changes only the default for new sessions. It does not change the process of an open session. A session with `null` in its tag uses the new default at its next process start. `/model` and `/effort` in a session change that session (its tag) and the default.
 - `claude.git_credentials` applies at the next git operation: the helper reads the configuration file each time. It gets the vault home from the start of the server.
 - `language.default` applies to a session at its first process after the start of the server, and at `/clear`.
-- EXTRA_APT_PACKAGES and CLAUDE_SERVER_WORKSPACES come from the file `.env` in the project folder (not committed). Docker Compose reads EXTRA_APT_PACKAGES. `update.sh` reads CLAUDE_SERVER_WORKSPACES.
+- EXTRA_APT_PACKAGES and CLAUDE_SERVER_WORKSPACES come from `config.env` of the configuration folder on the host (section 9.4). A variable of the environment of `update.sh` replaces a value of `config.env`.
 
 **Command line.** `run.sh test` runs the tests in a venv. CI uses it.
 
@@ -426,13 +426,13 @@ The vault is the repository `vault-claude_server` (VAULT). It holds only the sec
 | `Claude Code voice_code 01` | `token` (from `claude setup-token`) | `session`: the login of Claude Code |
 | `GitHub npstash/all 01` (CLAUDE_GIT_CREDENTIALS) | `token`, `username` | `git_credential` |
 
-- The clone on the host enrols one time: `enrol`, then `approve-enrol` in a trusted clone. In the container, the key file is plain, because a container has no OS keyring. Only the account of the container (UID 1000) can read it.
+- The clone on the host enrols one time: `enrol`, then `approve-enrol` in a trusted clone. In the container, the key file is plain, because a container has no OS keyring. Only the account of the container (the user of `update.sh`) can read it.
 - The Compose file mounts the vault folder of the host into the container, with write access: the vault tool writes its access log there.
 - The container needs no GitHub credential for the code: `update.sh` pulls on the host.
 
 ### 8.5 Local files
 
-All local files are in the gitignored `.local_assets/` of the project. This folder is the state folder: the Compose file mounts it into the container. It stays when the image or the container changes.
+The local files are in the gitignored `.local_assets/` of the project. In the container, the Compose file mounts the XDG folders of the host user there (section 9.4). They stay when the image, the container or the clone changes.
 
 | File | Content |
 | --- | --- |
@@ -443,9 +443,9 @@ All local files are in the gitignored `.local_assets/` of the project. This fold
 
 ## 9. Deployment
 
-### 9.1 Target machine
+### 9.1 Target environment
 
-The target machine is nuc15: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server 26.04 LTS. Other services run there in their own containers, e.g. the Agent Broker.
+The target host: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server 26.04 LTS, Docker Engine with the rootful daemon. Other services run there in their own containers, e.g. the Agent Broker.
 
 ### 9.2 Processes and network
 
@@ -483,11 +483,15 @@ The target machine is nuc15: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, U
 
 | Mount (host → container) | Use |
 | --- | --- |
-| `.local_assets/` → the same path in `/workspace` | State folder |
+| Configuration folder `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/` → `.local_assets/config/` | `local.yaml`, read-write |
+| Data folder `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/home/` → `.local_assets/home/` | Home folder of Claude Code with the sessions |
+| State folder `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw/claude_server/logs/` → `.local_assets/logs/` | Log files |
 | The folder of VAULT on the host → `/workspace/vaults/vault-claude_server` | Vault |
-| CLAUDE_SERVER_WORKSPACES (default `../../../../claude-code`) → WORKSPACE_ROOT (`/workspaces`) | Workspaces |
+| CLAUDE_SERVER_WORKSPACES (default: `workspaces/` of the data folder) → WORKSPACE_ROOT (`/workspaces`) | Workspaces |
 
-- The host path of the workspaces is CLAUDE_SERVER_WORKSPACES in `.env`. A relative path is relative to the project folder. The default is the folder `claude-code` next to the folder of the workspace repository. The vault has no fixed path: `update.sh` finds it with `dependencies.txt` and gives it to Compose.
+- The container paths of `.local_assets/` are in `/workspace/projects/gustaw/gustaw_claude_server/`.
+- The host path of the workspaces is CLAUDE_SERVER_WORKSPACES in `config.env` of the configuration folder. It must be absolute. The vault has no fixed path: `update.sh` finds it with `dependencies.txt` and gives it to Compose.
+- `update.sh` makes the host folders and writes the variables of `compose.yaml` into `.env` of the project folder (not committed). Plain `docker compose` commands then work.
 
 ## 10. Architecture decisions
 

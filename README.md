@@ -23,9 +23,9 @@ For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in [sdd/TOD
 
 ## Configuration
 
-The default values are in `config/config.yaml`. Put the values of the machine into `.local_assets/config/local.yaml` ([DESIGN.md](sdd/DESIGN.md), section 8.3). A change by hand applies after a restart of the container.
+The default values are in `config/config.yaml`. Put the values of the machine into `local.yaml`: `.local_assets/config/` for a local run, `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/` for the container ([DESIGN.md](sdd/DESIGN.md), sections 8.3 and 9.4). A change by hand applies after a restart of the container.
 
-The workspace of a session is the folder `server.workspace_root` or a folder directly below it. The default is `/workspaces`. The container mounts a host folder there ([compose.yaml](compose.yaml)). Give the folder as `CLAUDE_SERVER_WORKSPACES` in the file `.env` of the project folder. A relative path is relative to the project folder. The default is the folder `claude-code` next to the workspace repository (`../../../../claude-code`). `update.sh` makes it before the container starts. If the root is not usable at the start, the server writes an ERROR. Then each `POST /sessions` gives `404` `workspace_not_found`.
+The workspace of a session is the folder `server.workspace_root` or a folder directly below it. The default is `/workspaces`. The container mounts a host folder there ([compose.yaml](compose.yaml)). Give the absolute folder as `CLAUDE_SERVER_WORKSPACES` in `config.env` of `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/`. The default is `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/workspaces/`. `update.sh` makes it before the container starts. If the root is not usable at the start, the server writes an ERROR. Then each `POST /sessions` gives `404` `workspace_not_found`.
 
 The server needs these entries of `vault-claude_server`: `Claude Code voice_code 01` and the entry that `claude.git_credentials` names.
 
@@ -46,7 +46,7 @@ The server needs these entries of `vault-claude_server`: `Claude Code voice_code
 | `src/claude_code_server/config.py`, `logs.py`, `vault.py`, `messages.py`, `sse.py`, `sysinfo.py` | The configuration file, the logs, the secrets, the message schema, the events and the version. |
 | `src/claude_code_server/dependencies.py` | The lookup of the shareable submodules: an unchanged copy of the reference code of maya-agent-kit. |
 | `Dockerfile`, `compose.yaml`, `update.sh` | The image, the container and the update on the host. |
-| `.local_assets/logs/server.log` | The log file. |
-| `.local_assets/home/` | The home folder of Claude Code in the container (`HOME`). It holds the session store. |
+| `.local_assets/logs/server.log` | The log file. In the container: `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw/claude_server/logs/` of the host. |
+| `.local_assets/home/` | The home folder of Claude Code in the container (`HOME`). It holds the session store. In the container: `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/home/` of the host. |
 
 Decisions: [ADL.md](sdd/ADL.md).
