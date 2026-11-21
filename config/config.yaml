@@ -1,6 +1,7 @@
 # Default configuration of the Claude server.
-# Do not change this file for one machine. Put the values of the machine into
-# .local_assets/config/local.yaml: only the keys that differ. The configuration API writes that file.
+# Do not change this file for one machine. Put the values of the machine into local.yaml of the
+# configuration folder, ${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/: only the keys that differ.
+# The configuration API writes that file.
 # Relative paths start at the folder of the Claude server.
 # A change by hand applies after a restart of the server.
 listen:
@@ -9,11 +10,11 @@ listen:
 
 server:
   reply_replay_s: 600        # how long a client that connects again gets the last reply
-  workspace_root: /workspaces  # WORKSPACE_ROOT: the root of the session workspaces; the Compose file mounts the host folder here
+  workspace_root: ~/workspaces  # WORKSPACE_ROOT: the root of the session workspaces; the Compose file mounts the host folder here
   session_close_grace_s: 60  # SESSION_CLOSE_GRACE: the process of a session with no stream and no command ends after this time
 
 claude:
-  git_credentials: {entry: "GitHub npstash/all 01", key: token}
+  git_credentials: {entry: "GitHub npstash/all 01", key: token, env: CLAUDE_SERVER_GIT_TOKEN}  # without a vault: only CLAUDE_SERVER_GIT_TOKEN_FILE
   permission_mode: auto
   model: opus                # an alias or a full model ID; /model <name> changes it
   effort: medium             # low, medium, high, xhigh or max; /effort <level> changes it
@@ -36,7 +37,9 @@ logging:
     claude_session: ERROR
     watchdog: ERROR
 
+# Without credentials.vault, each secret comes from its environment variable env, or from the file of <env>_FILE.
+# With credentials.vault (e.g. vault-claude_server in local.yaml), each secret comes from the vault; dependencies.txt finds it.
 credentials:
-  vault: vault-claude_server         # the name of the vault; dependencies.txt finds it
+  vault: ""                          # empty: no vault; or the name of the vault, e.g. vault-claude_server
   secrets:
-    claude_code_token: {entry: "Claude Code voice_code 01", key: token}
+    claude_code_token: {entry: "Claude Code voice_code 01", key: token, env: CLAUDE_SERVER_CLAUDE_CODE_TOKEN}

@@ -139,7 +139,7 @@ flowchart TD
 | `git_credential` | The git credential helper of the workspaces. Git starts it as a separate process. |
 | `app` | Starts the server: configuration, logs, the check of the schema of the Agent Broker, vault, API. The log handler of `app` gives the log lines at or above the level of each component to `hub`. It gives a maximum of LOG_EVENT_RATE (20 events/s) log events in each second. Ends with the exit code. |
 | `config` | Reads the default values and the local values (YAML) and merges them. Writes changes only to the local file and keeps its comments. Checks the types and the validators. |
-| `vault` | Gets secrets from the vault through the vault tool. |
+| `secrets_proxy` | Gets the secrets from the vault through the vault tool, or from environment variables. It is an unchanged copy of the reference code of maya-agent-kit (`tools/auth`). |
 | `logs` | Log lines with time, level, component and message. The log file gets all levels. One level for each component selects the lines that go to the agent stream. Log file rotation. |
 | `messages` | Checks each message against `messages.schema.json` of the Agent Broker (section 8.2). Keeps no copy of the schema. |
 | `sse` | Encodes the events of the streams. |
@@ -155,7 +155,7 @@ flowchart TD
 | Operation | Claude server |
 | --- | --- |
 | `GET /status` | `AgentStatus`: uptime, version, number of open sessions. |
-| `POST /sessions` | Creates a Claude session in the workspace folder under WORKSPACE_ROOT (`/workspaces`). The server writes the tag of the Claude session at the first command (section 5). With `force`, creates a folder that does not exist. |
+| `POST /sessions` | Creates a Claude session in the workspace folder under WORKSPACE_ROOT (`~/workspaces`). The server writes the tag of the Claude session at the first command (section 5). With `force`, creates a folder that does not exist. |
 | `GET /sessions` | Lists all Claude sessions of all workspaces. A session with no tag has the client `null`. |
 | `GET /sessions/{id}` | The session with its current state. |
 | `DELETE /sessions/{id}` | Ends the open process of the session. Removes each Claude chat with the tag of the session from the session store of Claude Code. |
@@ -173,11 +173,11 @@ flowchart TD
 - A new session is only in memory until its first command gives a Claude session ID. Then the server writes the tag. A restart before the first command loses the session. The clients get `404`.
 - A Claude chat with no valid tag has its Claude session ID as its session ID. Its client is `null`. At its first command through the API, the server writes the tag with this ID and `client: null`.
 - After `/clear` or a failed resume, the new Claude chat gets the tag. The server clears the tag of the old chat. It does not delete the old chat. The old chat becomes a session of its own with no tag, as in the rule above.
-- The SDK reads a tag only in the last 64 KB of a chat file. The catalogue can fail to find a session ID in a get, a stream, a command or a delete. Then the server reads the whole file of each chat with no tag under WORKSPACE_ROOT (`/workspaces`). It looks for a tag line with this ID. If it finds one, the server binds the session again and writes the tag at the end of the file. `GET /sessions` does not search the whole files.
+- The SDK reads a tag only in the last 64 KB of a chat file. The catalogue can fail to find a session ID in a get, a stream, a command or a delete. Then the server reads the whole file of each chat with no tag under WORKSPACE_ROOT (`~/workspaces`). It looks for a tag line with this ID. If it finds one, the server binds the session again and writes the tag at the end of the file. `GET /sessions` does not search the whole files.
 - The `title` of a session is the custom title of the Claude chat. If the chat has none, it is the summary of the SDK. A session that is only in memory has the `title` `null`.
 - `created_at` comes from the tag. For a session that is only in memory, it is the creation time. `last_modified` is the time of the current Claude chat.
-- The server does not list a Claude chat with a `cwd` outside WORKSPACE_ROOT (`/workspaces`). Its ID gives `404`.
-- WORKSPACE_ROOT (`/workspaces`) can be invalid at the start. It is invalid if it is missing, inside the clone of the system, or a submodule. Then the server starts and logs an ERROR, which also goes to the agent stream. Each `POST /sessions` gives `404` `workspace_not_found` with the reason. `GET /status` and the configuration routes work.
+- The server does not list a Claude chat with a `cwd` outside WORKSPACE_ROOT (`~/workspaces`). Its ID gives `404`.
+- WORKSPACE_ROOT (`~/workspaces`) can be invalid at the start. It is invalid if it is missing, inside the clone of the system, or a submodule. Then the server starts and logs an ERROR, which also goes to the agent stream. Each `POST /sessions` gives `404` `workspace_not_found` with the reason. `GET /status` and the configuration routes work.
 - Each session keeps its own model and effort in its tag. A process start uses the values of the tag, else the configuration (CLAUDE_MODEL (`opus`), CLAUDE_EFFORT (`medium`)). `/model` and `/effort` in a session change that session and the default of the configuration. No other session changes.
 - The reply language of each session stays in memory for the life of the server. A process start and a failed resume do not reset it. A session gets DEFAULT_LANGUAGE (`en`) at its first process after the start of the server. `/clear` resets the language to DEFAULT_LANGUAGE (`en`).
 - The server checks the schema of the Agent Broker before it starts. If the schema is missing, the server logs an ERROR that names `setup.sh` and ends with exit code 1.
@@ -191,17 +191,17 @@ flowchart TD
 - A change by hand applies after a restart of the container.
 - A change from `PUT /config/{key}` applies at once, except for `listen.*`, `credentials.*`, `claude.permission_mode` and `server.workspace_root`. The process keeps the start values of these keys until it restarts.
 - A change of `claude.model` or `claude.effort` by `PUT /config/{key}` changes only the default for new sessions. It does not change the process of an open session. A session with `null` in its tag uses the new default at its next process start. `/model` and `/effort` in a session change that session (its tag) and the default.
-- `claude.git_credentials` applies at the next git operation: the helper reads the configuration file each time. It gets the vault home from the start of the server.
+- `claude.git_credentials` applies at the next git operation: the helper reads the configuration file each time. It gets the vault home, or the path of the token file, from the start of the server.
 - `language.default` applies to a session at its first process after the start of the server, and at `/clear`.
-- EXTRA_APT_PACKAGES and CLAUDE_SERVER_WORKSPACES come from `config.env` of the configuration folder on the host (section 9.4). A variable of the environment of `update.sh` replaces a value of `config.env`.
+- EXTRA_APT_PACKAGES and CLAUDE_SERVER_WORKSPACES come from `config.env` of the configuration folder on the host (section 9.4). A variable of the environment of `update.sh` and `prepare.sh` replaces a value of `config.env`.
 
 **Command line.** `run.sh test` runs the tests in a venv. CI uses it.
 
-**Update.** `update.sh` on the host pulls the repository, builds the image and runs `docker compose up -d` (section 7.4).
+**Update.** `update.sh` on the host pulls the repository, builds the image, runs `prepare.sh` and runs `docker compose up -d` (section 7.4). `--dry-run` prints the steps. `--no-up` stops before `docker compose up -d`. `--override FILE` adds the mounts of a host, e.g. the vault (section 9.4).
 
 **Claude Code: Claude Agent SDK.** The `session` component uses one `ClaudeSDKClient` for each open session: connect with the options (working directory of the session, resume, model, effort, permission mode, `can_use_tool`, `disallowed_tools` `AskUserQuestion`, environment with the Claude token, partial messages), send a prompt, receive the messages, interrupt, read the slash commands with `get_server_info`. The model and the effort come from the tag of the session, else from the configuration. Claude Code keeps its sessions in its home folder, in the state folder of the server: a resume works after a new image.
 
-**git_credential: git credential protocol.** Git starts the helper with `get`, `store` or `erase`. For `get`, the helper writes the GitHub token from the vault entry CLAUDE_GIT_CREDENTIALS.
+**git_credential: git credential protocol.** Git starts the helper with `get`, `store` or `erase`. For `get`, the helper writes the GitHub token CLAUDE_GIT_CREDENTIALS: from the vault if VAULT is set, else from the file of `CLAUDE_SERVER_GIT_TOKEN_FILE`. The helper does not read a token value from the environment.
 
 ### 6.2 Component interfaces
 
@@ -220,12 +220,12 @@ flowchart TD
 | `settings` | Load the default and local configuration; keys that apply at restart | `app`, `git_credential` |
 | `git_credential` | Command-line entry point for git | git |
 | `config` | Configuration file: get, set, items, save; validators | `settings`, `api` |
-| `vault` | Secrets: open, get | `app`, `git_credential` |
+| `secrets_proxy` | Secrets: open, get | `app`, `git_credential` |
 | `logs` | Logger of a component; set levels; setup; handlers | all |
 | `messages` | Validate a message or an event against the schema of the Agent Broker | `api`, `hub`, `app` |
 | `sse` | Encode an event | `api` |
 | `sysinfo` | Uptime, version, free memory | `app` |
-| `dependencies` | Find a shareable submodule | `vault`, `messages`, `workspace`, `update.sh` |
+| `dependencies` | Find a shareable submodule | `app`, `git_credential`, `messages`, `workspace`, `prepare.sh`, `update.sh` |
 
 ## 7. Key flows
 
@@ -376,7 +376,7 @@ How the server sees the end of a command:
 
 | Item | Where | Content |
 | --- | --- | --- |
-| Sessions | home folder of Claude Code (`.local_assets/home/`) | Each Claude session with its workspace folder and its tag (the client ID, the session ID of the agent API, the creation time, the model and the effort) |
+| Sessions | the session store of Claude Code (`.claude/` and `.claude.json` in `HOME`) | Each Claude session with its workspace folder and its tag (the client ID, the session ID of the agent API, the creation time, the model and the effort) |
 | Open session | memory, one for each open session | The `ClaudeSDKClient` and its process, the state (`idle`, `working`, `stopped`), the slash command names, the open streams |
 | Reply language | memory, one for each session | The current language. It stays for the life of the server. Only `/clear` resets it |
 | Last command ID | memory, one for each session | Detects a duplicate command |
@@ -403,43 +403,53 @@ Notice kinds that the Claude server sends, as the agent API defines them ([DESIG
 The server has two YAML files:
 
 - The default values: [config/config.yaml](../config/config.yaml), committed, in the image. It is the reference of the keys.
-- The local values: `.local_assets/config/local.yaml` of the project, on the host. It holds only the keys that differ from the defaults. `PUT /config/{key}` writes only this file. The owner can edit it by hand.
+- The local values: `local.yaml` of the configuration folder `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/`, on the host. It holds only the keys that differ from the defaults. `PUT /config/{key}` writes only this file. The owner can edit it by hand.
 
-At start, the local values replace the defaults of the same keys. A local key that the defaults do not have gets a WARNING and is not used. A relative path starts at the folder of the project. The files hold no secrets, only the names of vault entries.
+At start, the local values replace the defaults of the same keys. A local key that the defaults do not have gets a WARNING and is not used. A relative path starts at the folder of the project. The files hold no secrets, only the names of vault entries and environment variables.
 
 | Section | Content |
 | --- | --- |
 | `listen` | SERVER_PORT (38444) on `listen.host` (`127.0.0.1`) |
-| `server` | REPLY_REPLAY (600 s), WORKSPACE_ROOT (`/workspaces`), SESSION_CLOSE_GRACE (60 s) |
+| `server` | REPLY_REPLAY (600 s), WORKSPACE_ROOT (`~/workspaces`), SESSION_CLOSE_GRACE (60 s) |
 | `claude` | CLAUDE_GIT_CREDENTIALS, PERMISSION_MODE (`auto`), CLAUDE_MODEL (`opus`), CLAUDE_EFFORT (`medium`), VOICE_MODE_PREFIX, SILENCE_RESTART (3600 s) |
 | `language` | SUPPORTED_LANGUAGES (`en`, `pl`), DEFAULT_LANGUAGE (`en`), LANGUAGE_THRESHOLD (0.70) |
 | `watchdog` | HEARTBEAT (60 s), CLAUDE_RESTART_BACKOFF (1, 5, 30 s), CLAUDE_MAX_RESTARTS (3) |
 | `logging` | SERVER_LOG_LEVEL (ERROR) of each component. It selects the lines that go to the agent stream. |
-| `credentials` | VAULT and the vault entry of each secret |
+| `credentials` | VAULT, and the vault entry and the environment variable of each secret |
 
-### 8.4 Vault entries
+### 8.4 Secrets
 
-The vault is the repository `vault-claude_server` (VAULT). It holds only the secrets of the server.
+The component `secrets_proxy` selects the source of the secrets one time, at the start:
 
-| Entry | Secrets | Used by |
-| --- | --- | --- |
-| `Claude Code voice_code 01` | `token` (from `claude setup-token`) | `session`: the login of Claude Code |
-| `GitHub npstash/all 01` (CLAUDE_GIT_CREDENTIALS) | `token`, `username` | `git_credential` |
+- VAULT is set: each secret comes from the vault. A missing secret stops the start. There is no fallback.
+- VAULT is empty: each secret comes from its environment variable, or from the file of `<variable>_FILE`.
+  The server removes these variables from its environment. The processes of Claude Code do not get them.
 
-- The clone on the host enrols one time: `enrol`, then `approve-enrol` in a trusted clone. In the container, the key file is plain, because a container has no OS keyring. Only the account of the container (the user of `update.sh`) can read it.
-- The Compose file mounts the vault folder of the host into the container, with write access: the vault tool writes its access log there.
+| Secret | Vault entry and key | Environment variable | Used by |
+| --- | --- | --- | --- |
+| Claude token (from `claude setup-token`) | `Claude Code voice_code 01`, `token` | `CLAUDE_SERVER_CLAUDE_CODE_TOKEN` | `session`: the login of Claude Code |
+| GitHub token (CLAUDE_GIT_CREDENTIALS) | `GitHub npstash/all 01`, `token` | only `CLAUDE_SERVER_GIT_TOKEN_FILE` | `git_credential` |
+
+- The Compose file reads the variables from `claude_server.env` of the configuration folder, if the file exists.
+- A host with a vault mounts the vault and the vault tool with `compose.override.yaml` (section 9.4).
+  The clone of the vault on the host enrols one time. In the container, the key file is plain, because a
+  container has no OS keyring.
+- The vault tool writes its access log into the vault. Thus the vault mount is read-write.
 - The container needs no GitHub credential for the code: `update.sh` pulls on the host.
 
 ### 8.5 Local files
 
-The local files are in the gitignored `.local_assets/` of the project. In the container, the Compose file mounts the XDG folders of the host user there (section 9.4). They stay when the image, the container or the clone changes.
+The local files are in the XDG folders of the host user, below `gustaw/claude_server/`. They stay when the image,
+the container or the clone changes. The paths below `HOME` in the container are the same as on the host (section 9.4).
 
 | File | Content |
 | --- | --- |
-| `config/local.yaml` | The local configuration values (section 8.3) |
-| `logs/` | Log files with all levels (LOG_FILE_SIZE (5 MB), LOG_FILE_COUNT (5 files)) |
-| `home/` | The home folder of Claude Code in the container: its sessions and settings |
-| `build/` | The build context of the last image (section 9.4) |
+| Configuration folder: `local.yaml` | The local configuration values (section 8.3) |
+| Configuration folder: `config.env` | The operator values of `prepare.sh` and `update.sh` (section 9.4) |
+| Configuration folder: `claude_server.env` | The secrets without a vault (section 8.4) |
+| Data folder: `claude/`, `claude.json` | The session store and the settings of Claude Code |
+| State folder: `logs/` | Log files with all levels (LOG_FILE_SIZE (5 MB), LOG_FILE_COUNT (5 files)) |
+| `.local_assets/build/` of the clone | The build context of the last image (section 9.4) |
 
 ## 9. Deployment
 
@@ -450,10 +460,10 @@ The target host: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server
 ### 9.2 Processes and network
 
 - Docker Compose defines the container `claude_code_server` with the restart policy `unless-stopped`. Docker starts it again after an end and at boot, unless the owner stopped it.
-- The image holds the code. `update.sh` on the host pulls, builds and runs `docker compose up -d` (section 7.4).
+- The image holds the code. `update.sh` on the host pulls, builds, runs `prepare.sh` and runs `docker compose up -d` (section 7.4).
 - The Agent Broker restarts the container by its name `claude_code_server`.
 - The container uses the network of the host. The server listens on `127.0.0.1`, port SERVER_PORT (38444), with no TLS and no authentication. Each process on the machine can call it.
-- The container runs as the user of the clone on the host (`update.sh` gives the UID and the GID).
+- The container runs as the user of `prepare.sh` on the host. `prepare.sh` gives the UID and the GID.
 
 ### 9.3 Dependencies
 
@@ -464,34 +474,40 @@ The target host: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server
 | `aiohttp` | HTTP server, SSE |
 | `ruamel.yaml` | Configuration |
 | `jsonschema` | Check of the messages |
-| `cryptography`, `keyring` | The vault tool |
+| `cryptography`, `keyring` | The vault tool, if a host mounts it |
 | `messages.schema.json` of the Agent Broker | The message schema. From the folder of the Agent Broker that `dependencies.txt` gives. |
 | `pytest`, `mypy` | Tests |
 | Ubuntu packages | `python3`, `python3-venv`, `ca-certificates`, `git`, and the tools of Claude Code: `nodejs`, `npm`, `build-essential`, `curl`, `ripgrep`, `jq`, and the packages in EXTRA_APT_PACKAGES |
 | Docker Engine, Compose, buildx | Host: image and container |
 
-- The project finds maya-agent-kit, the vault and the Agent Broker through `dependencies.txt` (rule submodule-dependencies of maya-agent-kit).
+- The project finds maya-agent-kit, the vault and the Agent Broker through `dependencies.txt` (rule submodule-dependencies of maya-agent-kit). The image holds no part of maya-agent-kit.
 - The Agent Broker is a direct dependency: the server implements its agent API. The server does not call the broker.
 
 ### 9.4 Images
 
-- `update.sh` builds the image from the clone of the host (`docker compose build`). The build context is `.local_assets/build/` of the project. It holds `git archive` of the current commit of the project and of `maya/tools/auth`. It also holds the schema file of the Agent Broker. Thus the image holds only committed code.
-- The image has the layout of the workspace: `/workspace/projects/gustaw/gustaw_claude_server/`, `/workspace/maya/tools/auth/`, `/workspace/projects/gustaw/gustaw_agent_broker/` (only the schema), `/workspace/vaults/vault-claude_server/` (mounted). The server finds them with `dependencies.txt`, in the clone and in the image.
-- The session workspaces are mounted at WORKSPACE_ROOT (`/workspaces`), beside the image layout under `/workspace`.
+- `update.sh` builds the image `claude_server:<commit>` and `claude_server:latest` from the clone of the host. The build context
+  is `.local_assets/build/` of the project. It holds `git archive` of the current commit of the project and the schema
+  file of the Agent Broker. Thus the image holds only committed code.
+- The image has this layout: the code in `/opt/gustaw/claude_server/`, the schema in `/opt/gustaw/gustaw_agent_broker/`.
+  A host mounts the vault and the vault tool beside them. The server finds them with `dependencies.txt`, in the clone and in the image.
 - Base image: `ubuntu:26.04`. Python 3.14 of Ubuntu; a venv with the pinned requirements.
-- The Compose file is `compose.yaml` in the project folder. It names the image, the container, the restart policy, the mounts and the network.
+- The Compose file is `compose.yaml` in the project folder. It holds no value of a host. `prepare.sh` copies it into
+  the deploy folder `${HOME}/containers/claude_server/` and writes `.env` beside it.
+- `HOME` is a tmpfs: `/home/gustaw/claude_server`. The mounts below it have the same path as on the host.
 
 | Mount (host → container) | Use |
 | --- | --- |
-| Configuration folder `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/` → `.local_assets/config/` | `local.yaml`, read-write |
-| Data folder `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/home/` → `.local_assets/home/` | Home folder of Claude Code with the sessions |
-| State folder `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw/claude_server/logs/` → `.local_assets/logs/` | Log files |
-| The folder of VAULT on the host → `/workspace/vaults/vault-claude_server` | Vault |
-| CLAUDE_SERVER_WORKSPACES (default: `workspaces/` of the data folder) → WORKSPACE_ROOT (`/workspaces`) | Workspaces |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/` → `~/.config/gustaw/claude_server/` | Configuration, read-write |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/claude/` → `~/.claude/` | Session store of Claude Code |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/claude.json` → `~/.claude.json` | Settings of Claude Code |
+| `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw/claude_server/` → `~/.local/state/gustaw/claude_server/` | Log files |
+| CLAUDE_SERVER_WORKSPACES (default: `workspaces/` of the data folder) → WORKSPACE_ROOT (`~/workspaces`) | Workspaces |
+| `compose.override.yaml` of a host: the folder of VAULT → `/opt/gustaw/vault-claude_server/` | Vault, read-write |
+| `compose.override.yaml` of a host: `tools/auth` of maya-agent-kit → `/opt/gustaw/maya/tools/auth/` | Vault tool, read-only |
 
-- The container paths of `.local_assets/` are in `/workspace/projects/gustaw/gustaw_claude_server/`.
-- The host path of the workspaces is CLAUDE_SERVER_WORKSPACES in `config.env` of the configuration folder. It must be absolute. The vault has no fixed path: `update.sh` finds it with `dependencies.txt` and gives it to Compose.
-- `update.sh` makes the host folders and writes the variables of `compose.yaml` into `.env` of the project folder (not committed). Plain `docker compose` commands then work.
+- The host path of the workspaces is CLAUDE_SERVER_WORKSPACES in `config.env` of the configuration folder. It must be absolute.
+- `prepare.sh` makes the host folders and the file `claude.json`. With `--override FILE`, it copies the file as
+  `compose.override.yaml`, finds the vault and the vault tool with `dependencies.txt` and writes their folders into `.env`.
 
 ## 10. Architecture decisions
 
@@ -509,7 +525,7 @@ The open issues are in [TODO.md](TODO.md).
 | Name | Default | Unit | Configuration key | Meaning |
 | --- | --- | --- | --- | --- |
 | SERVER_PORT | 38444 | — | `listen.port` | Port of the agent API on `127.0.0.1` |
-| WORKSPACE_ROOT | `/workspaces` | — | `server.workspace_root` | Root of the session workspaces |
+| WORKSPACE_ROOT | `~/workspaces` | — | `server.workspace_root` | Root of the session workspaces |
 | SESSION_CLOSE_GRACE | 60 | s | `server.session_close_grace_s` | Time before the process of an unused session ends |
 | SUPPORTED_LANGUAGES | `en`, `pl` | — | `language.supported` | Languages of the reply language detection |
 | DEFAULT_LANGUAGE | `en` | — | `language.default` | Language at the first process of a session and after `/clear` |
@@ -520,12 +536,12 @@ The open issues are in [TODO.md](TODO.md).
 | LOG_FILE_SIZE | 5 | MB | — | Size of a log file before a new file starts |
 | LOG_FILE_COUNT | 5 | files | — | Old log files kept |
 | HEARTBEAT | 60 | s | `watchdog.heartbeat_s` | Interval of the health line |
-| VAULT | `vault-claude_server` | — | `credentials.vault` | The name of the vault of the project. `dependencies.txt` gives its folder (rule submodule-dependencies of maya-agent-kit) |
+| VAULT | empty | — | `credentials.vault` | The name of the vault of the project, e.g. `vault-claude_server`. `dependencies.txt` gives its folder (rule submodule-dependencies of maya-agent-kit). Empty: the secrets come from the environment |
 | CLAUDE_MODEL | `opus` | — | `claude.model` | Model of a session with no model in its tag |
 | CLAUDE_EFFORT | `medium` | — | `claude.effort` | Effort of a session with no effort in its tag |
 | VOICE_MODE_PREFIX | `[Voice mode] This command was spoken and transcribed by speech recognition. It can contain recognition errors. The reply will be spoken.` | — | `claude.voice_mode_prefix` | Line before the text of a voice command |
 | STATUS_WORDS | 6 | words | — | Words of a text block in a status |
-| CLAUDE_GIT_CREDENTIALS | — | vault entry | `claude.git_credentials` | Vault entry of the GitHub token |
+| CLAUDE_GIT_CREDENTIALS | — | secret reference | `claude.git_credentials` | Vault entry and environment variable of the GitHub token |
 | PERMISSION_MODE | `auto` | — | `claude.permission_mode` | Permission mode of Claude Code |
 | CLAUDE_RESTART_BACKOFF | 1, 5, 30 | s | `watchdog.claude_restart_backoff_s` | Waits before the resumes after a crash |
 | CLAUDE_MAX_RESTARTS | 3 | — | `watchdog.claude_max_restarts` | Maximum failures of one session in CLAUDE_RESTART_WINDOW |

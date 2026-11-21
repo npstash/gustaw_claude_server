@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import signal
 import sys
 import time
@@ -16,7 +17,7 @@ from aiohttp import web
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
 
 from . import config as cfg
-from . import logs, messages, sysinfo, vault
+from . import dependencies, logs, messages, secrets_proxy, sysinfo
 from .config import as_str, as_str_list
 from .jsontypes import JsonValue
 
@@ -25,7 +26,7 @@ from .api import Api
 from .catalogue import Catalogue, ChatStore, ChatStoreError, SdkChatStore
 from .hub import AgentEvents, EventHub
 from .language import Detect, lingua_detector
-from .session import AgentClient, Sessions, claude_env
+from .session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV, AgentClient, Sessions, claude_env
 
 log = logs.get("api")
 HELPER = Path(__file__).resolve().parent / "git_credential.py"
@@ -107,20 +108,20 @@ class Server:
     def __init__(
         self,
         config: cfg.ConfigFile,
-        secrets: vault.Secrets,
+        secrets: secrets_proxy.Secrets,
         store: ChatStore,
         *,
         client_factory: Callable[[ClaudeAgentOptions], AgentClient] | None = None,
         detector_factory: Callable[[Iterable[str]], Detect] = lingua_detector,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         git_folder: Path = settings.PROJECT,
-        vault_home: Callable[[], Path] | None = None,
+        helper_env: Callable[[], dict[str, str]] | None = None,
     ):
         self.config = config
         self.values = cfg.StartValues(config, settings.applies_at_restart)
         self.secrets = secrets
         self.version = sysinfo.version(git_folder)
-        self._vault_home = vault_home if vault_home is not None else self._find_vault_home
+        self._helper_env = helper_env if helper_env is not None else self._find_helper_env
         self._detector_factory = detector_factory
         self.hub = EventHub(lambda: config.get_float("server.reply_replay_s"))
         # The catalogue logs an ERROR if WORKSPACE_ROOT is not usable.
@@ -134,11 +135,16 @@ class Server:
         self._exit: asyncio.Future[int] | None = None
         self.port: int | None = None
 
-    def _find_vault_home(self) -> Path:
-        return vault.find(self.values.get_str("credentials.vault"), settings.PROJECT)
+    def _find_helper_env(self) -> dict[str, str]:
+        """The source of the GitHub token for the git credential helper: the vault home, or the path of the token file."""
+        vault_name = self.values.get("credentials.vault", None)
+        if vault_name:
+            return {VAULT_HOME_ENV: str(dependencies.find(cfg.as_str("credentials.vault", vault_name), settings.PROJECT))}
+        file = os.environ.get(GIT_TOKEN_FILE_ENV)
+        return {GIT_TOKEN_FILE_ENV: file} if file else {}
 
     def _claude_env(self) -> dict[str, str]:
-        return claude_env(self.secrets.get("claude_code_token"), HELPER, sys.executable, self._vault_home())
+        return claude_env(self.secrets.get_secret("claude_code_token"), HELPER, sys.executable, self._helper_env())
 
     def uptime_s(self) -> int:
         return sysinfo.uptime_s()
@@ -229,10 +235,11 @@ def main() -> int:
         log.error("The schema of the Agent Broker does not load: %s. Run setup.sh to check out the Agent Broker.", exc)
         return 1
     try:
-        secrets = vault.from_config(settings.PROJECT, conf.section("credentials")).open()
-        # HOME is the home folder of Claude Code (compose.yaml: .local_assets/home/ of this component).
+        secrets = secrets_proxy.open_secrets(
+            conf.section("credentials"), lambda name: dependencies.find(name, settings.PROJECT))
+        # HOME is the home folder of Claude Code. compose.yaml mounts its session store there.
         store = SdkChatStore(Path.home())
-    except (vault.SecretError, OSError, ChatStoreError) as exc:
+    except (secrets_proxy.SecretError, OSError, ChatStoreError) as exc:
         log.error("Start failed: %s", exc)
         return 1
     server = Server(conf, secrets, store)

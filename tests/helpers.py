@@ -164,7 +164,7 @@ class Harness:
             self.config.set(key.replace("__", "."), value)
         self.server = Server(self.config, FakeSecrets({"claude_code_token": "oauth-token"}), self.store,
                              client_factory=lambda options: FakeClient(options, self.behaviour),
-                             detector_factory=fake_detector, vault_home=lambda: tmp_path / "vault-home")
+                             detector_factory=fake_detector, helper_env=lambda: {"CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "vault-home")})
         # An agent stream from before the start: it gets the log lines of the start.
         self.start_log: Subscriber = self.server.hub.subscribe_agent()
         self._task: asyncio.Task[int] | None = None

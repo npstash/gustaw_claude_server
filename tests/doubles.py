@@ -7,16 +7,16 @@ from collections.abc import AsyncIterator, Mapping
 from typing import Protocol
 
 from claude_code_server.jsontypes import JsonValue
-from claude_code_server.vault import SecretError
+from claude_code_server.secrets_proxy import SecretError, Secrets
 
 
-class FakeSecrets:
-    """Secrets in memory. It implements the protocol vault.Secrets."""
+class FakeSecrets(Secrets):
+    """Secrets in memory."""
 
     def __init__(self, values: Mapping[str, str]):
         self._values = dict(values)
 
-    def get(self, name: str) -> str:
+    def get_secret(self, name: str) -> str:
         try:
             return self._values[name]
         except KeyError:

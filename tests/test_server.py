@@ -985,15 +985,15 @@ def test_claude_env() -> None:
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
     assert env["GIT_CONFIG_COUNT"] == "2" and env["GIT_CONFIG_VALUE_0"] == ""
     assert env["GIT_CONFIG_VALUE_1"].startswith('!"/usr/bin/python3" "')
-    assert "CLAUDE_SERVER_VAULT_HOME" not in env
-    assert claude_env("tok", Path("/h.py"), "py", Path("/vault"))["CLAUDE_SERVER_VAULT_HOME"] == str(Path("/vault"))
+    assert "CLAUDE_SERVER_VAULT_HOME" not in env and "CLAUDE_SERVER_GIT_TOKEN_FILE" not in env
+    env = claude_env("tok", Path("/h.py"), "py", {"CLAUDE_SERVER_VAULT_HOME": "/vault"})
+    assert env["CLAUDE_SERVER_VAULT_HOME"] == "/vault"
 
 
 def test_git_credential_helper(tmp_path: Path) -> None:
     conf = settings.load(local_path=None)
     out = io.StringIO()
-    code = answer("get", io.StringIO("protocol=https\nhost=github.com\n\n"), out, conf,
-                  lambda entry, key: ("ghp_token", ""))
+    code = answer("get", io.StringIO("protocol=https\nhost=github.com\n\n"), out, conf, lambda c: "ghp_token")
     assert code == 0
     assert out.getvalue() == "username=x-access-token\npassword=ghp_token\n"
     assert answer("store", io.StringIO("protocol=https\n\n"), io.StringIO(), conf) == 0
@@ -1001,14 +1001,53 @@ def test_git_credential_helper(tmp_path: Path) -> None:
     assert "GitHub npstash/all 01" in log_text and "ghp_token" not in log_text
 
 
+def test_git_token_without_a_vault_reads_only_the_file(tmp_path: Path) -> None:
+    from claude_code_server.git_credential import git_token
+    from claude_code_server.secrets_proxy import SecretError
+
+    conf = settings.load(local_path=None)
+    file = tmp_path / "git-token"
+    file.write_text("ghp_file\n", encoding="utf-8")
+    assert git_token(conf, {"CLAUDE_SERVER_GIT_TOKEN_FILE": str(file)}) == "ghp_file"
+    with pytest.raises(SecretError):
+        git_token(conf, {"CLAUDE_SERVER_GIT_TOKEN": "ghp_value"})
+
+
+def test_git_token_with_a_vault_uses_the_vault_home_of_the_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from claude_code_server import dependencies, secrets_proxy
+    from claude_code_server.git_credential import git_token
+
+    class Credential:
+        def __init__(self, values: dict[str, str]):
+            self._values = values
+
+        def secrets(self) -> dict[str, str]:
+            return self._values
+
+    opened: list[tuple[str, Path]] = []
+
+    def get_credential(system: str, vault_home: Path) -> Credential:
+        opened.append((system, vault_home))
+        return Credential({"token": "ghp_vault"})
+
+    conf = settings.load(local_path=tmp_path / "local.yaml")
+    conf.set("credentials.vault", "vault-claude_server")
+    monkeypatch.setattr(secrets_proxy, "load_get_credential", lambda tool: get_credential)
+    monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
+    assert git_token(conf, {"CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "home")}) == "ghp_vault"
+    assert opened == [("GitHub npstash/all 01", tmp_path / "home")]
+
+
 def test_committed_configuration_loads() -> None:
     conf = settings.load(local_path=None)
     keys = [key for key, _ in conf.items()]
     assert "recognition errors" in conf.get_str("claude.voice_mode_prefix")
     assert conf.get("listen.host") == "127.0.0.1" and conf.get("listen.port") == 38444
-    assert conf.get("server.workspace_root") == "/workspaces" and conf.get("server.session_close_grace_s") == 60
+    assert conf.get("server.workspace_root") == "~/workspaces" and conf.get("server.session_close_grace_s") == 60
     assert [key for key in keys if key.startswith("credentials.secrets.")] == [
-        "credentials.secrets.claude_code_token.entry", "credentials.secrets.claude_code_token.key"]
+        "credentials.secrets.claude_code_token.entry", "credentials.secrets.claude_code_token.key",
+        "credentials.secrets.claude_code_token.env"]
+    assert conf.get("credentials.vault") == ""
     assert "listen.cert_file" not in keys and "claude.repo_path" not in keys
     assert settings.applies_at_restart("listen.port") and settings.applies_at_restart("server.workspace_root")
     assert not settings.applies_at_restart("server.reply_replay_s")

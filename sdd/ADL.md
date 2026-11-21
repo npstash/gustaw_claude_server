@@ -130,3 +130,10 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261118-01 Nestor 3069773fa679 The server runs the contract suite of the agent API from the client library of the Agent Broker against its own code; the suite is part of the API and is no integration test
 - 20261120-01 Nestor 35e4b3e55b0a The container runs as the user of update.sh; its configuration, data and state folders are the XDG folders of that user below gustaw/claude_server, not the clone
 - 20261120-02 Nestor 35e4b3e55b0a update.sh writes the variables of compose.yaml into .env of the project folder; the operator values are in config.env of the configuration folder
+- 20261121-01 Nestor fc88c89310b7 The container follows the layout of the host rule for containers: HOME is the tmpfs /home/gustaw/claude_server, and each host folder is mounted at its path below HOME
+- 20261121-02 Nestor fc88c89310b7 The image holds the code in /opt/gustaw/claude_server and the schema of the Agent Broker beside it; it holds no part of maya-agent-kit
+- 20261121-03 Nestor fc88c89310b7 The session store of Claude Code is mounted from the data folder at ~/.claude and ~/.claude.json; the rest of HOME is not kept
+- 20261121-04 Nestor fc88c89310b7 The server gets its secrets through secrets_proxy: from the vault if credentials.vault is set, else from environment variables; the default configuration names no vault
+- 20261121-05 Nestor fc88c89310b7 Without a vault, the git credential helper reads the GitHub token only from the file of CLAUDE_SERVER_GIT_TOKEN_FILE; the server gives the sessions the path, never the token
+- 20261121-06 Nestor fc88c89310b7 prepare.sh writes the deploy folder /home/nestor/containers/claude_server; update.sh builds and tags the image, then runs prepare.sh and docker compose up -d; --no-up skips the last step
+- 20261121-07 Nestor fc88c89310b7 A host adds the vault and the vault tool with compose.override.yaml; prepare.sh --override copies it and writes their folders into .env

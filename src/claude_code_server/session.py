@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import time
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from pathlib import Path
 from typing import Protocol
 
@@ -37,6 +37,10 @@ log = logs.get("claude_session")
 watchdog_log = logs.get("watchdog")
 
 VAULT_HOME_ENV = "CLAUDE_SERVER_VAULT_HOME"
+# The environment variable of the GitHub token of the git credential helper, without a vault.
+# The helper reads only <GIT_TOKEN_ENV>_FILE: the server gives the path of the file, never the token.
+GIT_TOKEN_ENV = "CLAUDE_SERVER_GIT_TOKEN"
+GIT_TOKEN_FILE_ENV = GIT_TOKEN_ENV + "_FILE"
 SILENCE_STEP_S = 5.0        # the longest time between two silence checks
 
 
@@ -270,12 +274,13 @@ class Sessions(SessionManager):
                 await task
 
 
-def claude_env(token: str, helper: Path | None, python: str, vault_home: Path | None = None) -> dict[str, str]:
+def claude_env(token: str, helper: Path | None, python: str, helper_env: Mapping[str, str] | None = None) -> dict[str, str]:
     """The environment of Claude Code: the OAuth token and the git credential helper.
 
     GIT_CONFIG_* sets credential.helper without a change to a file. The empty
     first value clears the helpers of the other git configuration files.
-    CLAUDE_SERVER_VAULT_HOME gives the helper the vault home from the start of the server.
+    ``helper_env`` gives the helper the source of the GitHub token: CLAUDE_SERVER_VAULT_HOME, the vault home from
+    the start of the server, or CLAUDE_SERVER_GIT_TOKEN_FILE, the path of the file with the token.
     The environment has no HOME and no CLAUDE_CONFIG_DIR: Claude Code uses the session store of the server.
     """
     env = {
@@ -291,6 +296,5 @@ def claude_env(token: str, helper: Path | None, python: str, vault_home: Path | 
             "GIT_CONFIG_VALUE_1": f'!"{Path(python).as_posix()}" "{Path(helper).as_posix()}"',
             "GIT_TERMINAL_PROMPT": "0",
         })
-        if vault_home is not None:
-            env[VAULT_HOME_ENV] = str(vault_home)
+        env.update(helper_env or {})
     return env

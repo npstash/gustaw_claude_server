@@ -1,12 +1,7 @@
-# Docker Compose of the Claude server.
-# update.sh builds the image and runs this file. It sets these variables:
-#   CLAUDE_SERVER_VAULT   the folder of vault-claude_server on the host (found with dependencies.txt)
-#   HOST_UID, HOST_GID    the user of update.sh on the host
-#   CLAUDE_SERVER_CONFIG_DIR, CLAUDE_SERVER_HOME_DIR, CLAUDE_SERVER_LOG_DIR   the XDG folders of that user
-#   CLAUDE_SERVER_COMMIT, CLAUDE_SERVER_COMMIT_DATE, CLAUDE_SERVER_COMMIT_SUBJECT   the commit of the image
-#   CLAUDE_SERVER_WORKSPACES   the host folder of the workspaces
-#   EXTRA_APT_PACKAGES    more Ubuntu packages for the image (optional)
-# update.sh also writes these variables, without the commit, into .env, for plain docker compose commands.
+# Docker Compose of the Claude server. Portable: this file holds no host value.
+# prepare.sh copies this file into the deploy folder ${HOME}/containers/claude_server/ and writes .env beside it.
+# update.sh builds the image claude_server:latest. The process runs as the user of prepare.sh.
+# HOME is a tmpfs; the folders below it are host folders. A host with a vault adds it with compose.override.yaml.
 # The server uses the host network. Its port is SERVER_PORT (default 38444). The Agent Broker restarts
 # the container by its name.
 name: claude_server
@@ -14,29 +9,47 @@ name: claude_server
 services:
   server:
     container_name: claude_code_server
-    image: claude-code-server:latest
-    build:
-      context: .local_assets/build
-      dockerfile: workspace/projects/gustaw/gustaw_claude_server/Dockerfile
-      args:
-        CLAUDE_SERVER_COMMIT: ${CLAUDE_SERVER_COMMIT:-unknown}
-        CLAUDE_SERVER_COMMIT_DATE: ${CLAUDE_SERVER_COMMIT_DATE:-}
-        CLAUDE_SERVER_COMMIT_SUBJECT: ${CLAUDE_SERVER_COMMIT_SUBJECT:-}
-        EXTRA_APT_PACKAGES: ${EXTRA_APT_PACKAGES:-}
+    image: claude_server:latest
     network_mode: host
     restart: unless-stopped
     init: true
     stop_grace_period: 20s
-    user: "${HOST_UID:?run update.sh}:${HOST_GID:?run update.sh}"
+    user: "${HOST_UID:?run prepare.sh}:${HOST_GID:?run prepare.sh}"
+    # The secrets without a vault: CLAUDE_SERVER_CLAUDE_CODE_TOKEN and CLAUDE_SERVER_GIT_TOKEN_FILE.
+    env_file:
+      - path: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw/claude_server/claude_server.env
+        required: false
     environment:
-      HOME: /workspace/projects/gustaw/gustaw_claude_server/.local_assets/home
+      HOME: /home/gustaw/claude_server
+    tmpfs:
+      - /home/gustaw/claude_server:uid=${HOST_UID},gid=${HOST_GID},mode=0755
     volumes:
-      # The configuration folder: local.yaml. Read-write: PUT /config/{key} writes local.yaml.
-      - ${CLAUDE_SERVER_CONFIG_DIR:?run update.sh}:/workspace/projects/gustaw/gustaw_claude_server/.local_assets/config
-      # The home folder of Claude Code with the sessions.
-      - ${CLAUDE_SERVER_HOME_DIR:?run update.sh}:/workspace/projects/gustaw/gustaw_claude_server/.local_assets/home
-      - ${CLAUDE_SERVER_LOG_DIR:?run update.sh}:/workspace/projects/gustaw/gustaw_claude_server/.local_assets/logs
-      # Read-write: the vault tool writes the access log of the vault.
-      - ${CLAUDE_SERVER_VAULT:?run update.sh}:/workspace/vaults/vault-claude_server
-      # The workspaces of Claude Code. update.sh sets the folder.
-      - ${CLAUDE_SERVER_WORKSPACES:?run update.sh}:/workspaces
+      # The configuration: local.yaml. Read-write: PUT /config/{key} writes local.yaml.
+      - type: bind
+        source: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw/claude_server
+        target: /home/gustaw/claude_server/.config/gustaw/claude_server
+        bind:
+          create_host_path: false
+      # The session store of Claude Code. Claude Code does not use XDG: its own paths below HOME.
+      - type: bind
+        source: ${HOST_DATA_HOME:?run prepare.sh}/gustaw/claude_server/claude
+        target: /home/gustaw/claude_server/.claude
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${HOST_DATA_HOME:?run prepare.sh}/gustaw/claude_server/claude.json
+        target: /home/gustaw/claude_server/.claude.json
+        bind:
+          create_host_path: false
+      # The log of the server.
+      - type: bind
+        source: ${HOST_STATE_HOME:?run prepare.sh}/gustaw/claude_server
+        target: /home/gustaw/claude_server/.local/state/gustaw/claude_server
+        bind:
+          create_host_path: false
+      # The workspaces of the sessions. config.env of the configuration folder gives the host folder.
+      - type: bind
+        source: ${CLAUDE_SERVER_WORKSPACES:?run prepare.sh}
+        target: /home/gustaw/claude_server/workspaces
+        bind:
+          create_host_path: false

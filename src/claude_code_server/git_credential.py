@@ -1,15 +1,15 @@
 """Git credential helper for the working repository.
 
 Git starts this script with the operation as the argument: get, store or erase.
-For get, write the GitHub token from the vault entry that claude.git_credentials names.
-Log the entry name. Never log the value.
+For get, write the GitHub token that claude.git_credentials names: from the vault if the configuration
+names one, else from the file of CLAUDE_SERVER_GIT_TOKEN_FILE. Log the name of the source. Never log the value.
 """
 from __future__ import annotations
 
 import logging
 import os
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TextIO
 
@@ -17,8 +17,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from claude_code_server import settings  # noqa: E402
-from .config import ConfigFile, StartValues  # noqa: E402
-from . import logs, vault  # noqa: E402
+from .config import ConfigError, ConfigFile, StartValues  # noqa: E402
+from .dependencies import DependencyError  # noqa: E402
+from .session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV  # noqa: E402
+from . import dependencies, logs, secrets_proxy  # noqa: E402
 
 
 def read_request(stream: Iterable[str]) -> dict[str, str]:
@@ -32,36 +34,50 @@ def read_request(stream: Iterable[str]) -> dict[str, str]:
     return request
 
 
+def git_token(conf: ConfigFile | StartValues, environ: Mapping[str, str] = os.environ) -> str:
+    """The GitHub token: from the vault if the configuration names one, else from CLAUDE_SERVER_GIT_TOKEN_FILE."""
+    ref = conf.get("claude.git_credentials")
+    vault_name = conf.get("credentials.vault", None)
+    credentials: dict[str, object] = {"secrets": {"git": ref}}
+    if vault_name:
+        credentials["vault"] = vault_name
+        # The vault home from the start of the server: credentials.* applies at restart.
+        vault_home = environ.get(VAULT_HOME_ENV)
+
+        def find(name: str) -> Path:
+            if name == vault_name and vault_home:
+                return Path(vault_home)
+            return dependencies.find(name, settings.PROJECT)
+
+        return secrets_proxy.open_secrets(credentials, find).get_secret("git")
+    # Only the file: a token value in the environment of a session would be visible to the agent.
+    file = environ.get(GIT_TOKEN_FILE_ENV, "")
+    return secrets_proxy.open_secrets(credentials, _no_lookup, {GIT_TOKEN_FILE_ENV: file}).get_secret("git")
+
+
+def _no_lookup(name: str) -> Path:
+    raise secrets_proxy.SecretError(f"no lookup of {name} without a vault")
+
+
 def answer(operation: str, stdin: Iterable[str] = sys.stdin, stdout: TextIO = sys.stdout,
            config: ConfigFile | StartValues | None = None,
-           secrets_factory: Callable[[str, str], tuple[str, str]] | None = None) -> int:
+           token_source: Callable[[ConfigFile | StartValues], str] = git_token) -> int:
     request = read_request(stdin)
     if operation != "get":
         return 0
     log = logs.get("claude_session")
     conf = config or settings.load()
-    entry = conf.get_str("claude.git_credentials.entry")
-    key = conf.get_str("claude.git_credentials.key")
+    source = conf.get("claude.git_credentials")
+    name = str(source.get("entry") or source.get("env")) if isinstance(source, dict) else "?"
     try:
-        if secrets_factory is not None:
-            token, username = secrets_factory(entry, key)
-        else:
-            credstore = vault.load_credstore(vault.vault_tool(settings.PROJECT))
-            # The vault home from the start of the server: credentials.* applies at restart.
-            home = os.environ.get("CLAUDE_SERVER_VAULT_HOME") or vault.find(
-                conf.get_str("credentials.vault"), settings.PROJECT)
-            credential = credstore.get_credential(entry, vault_home=home)
-            token = credential.secrets().get(key, "")
-            username = credential.secrets().get("username", "")
-    except Exception as exc:  # noqa: BLE001
-        log.error("Git credentials: the vault entry '%s' is not available: %s", entry, exc)
+        token = token_source(conf)
+    except (secrets_proxy.SecretError, DependencyError, ConfigError) as exc:
+        log.error("Git credentials: the token '%s' is not available: %s", name, exc)
         return 1
-    if not token:
-        log.error("Git credentials: the vault entry '%s' has no value for '%s'", entry, key)
-        return 1
-    log.info("Git credentials from the vault entry '%s' for %s://%s", entry,
+    log.info("Git credentials from '%s' for %s://%s", name,
              request.get("protocol", "?"), request.get("host", "?"))
-    stdout.write(f"username={username or 'x-access-token'}\npassword={token}\n")
+    # GitHub ignores the user name of a token.
+    stdout.write(f"username=x-access-token\npassword={token}\n")
     stdout.flush()
     return 0
 

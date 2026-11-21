@@ -1,7 +1,7 @@
 """Read and write the YAML configuration of the server. Keep the comments of the user.
 
-The server has default values (committed, in the image) and local values (.local_assets/ of the
-project, on the host). A local value replaces the default value of the same key. A change from the
+The server has default values (committed, in the image) and local values (the XDG configuration
+folder of the user, on the host). A local value replaces the default value of the same key. A change from the
 API goes only into the local file.
 
 A key is a dotted path, for example ``segmenter.silence_timeout_ms``. A leaf is a
@@ -370,6 +370,9 @@ def log_level(value: JsonValue) -> None:
 
 
 def secret_ref(value: JsonValue) -> None:
-    if not (isinstance(value, dict) and isinstance(value.get("entry"), str)
-            and isinstance(value.get("key"), str) and set(value) == {"entry", "key"}):
-        raise ConfigError("a secret reference must be {entry: <vault entry>, key: <secret name>}")
+    """A secret reference: the vault entry and its key, and the environment variable."""
+    fields = ("entry", "key", "env")
+    if not (isinstance(value, dict) and value and set(value) <= set(fields)
+            and all(isinstance(v, str) and v for v in value.values())
+            and ("env" in value or {"entry", "key"} <= set(value))):
+        raise ConfigError("a secret reference must be {entry: <vault entry>, key: <secret name>, env: <variable>}")

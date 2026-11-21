@@ -1,6 +1,7 @@
 """The configuration file of the Claude server."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from . import config as cfg
@@ -8,8 +9,18 @@ from .jsontypes import JsonValue
 
 PROJECT = Path(__file__).resolve().parents[2]
 CONFIG_FILE = PROJECT / "config" / "config.yaml"
-LOCAL_CONFIG = PROJECT / ".local_assets" / "config" / "local.yaml"
-LOG_FILE = PROJECT / ".local_assets" / "logs" / "server.log"
+# The folder of the server below each XDG base folder.
+APP_FOLDER = Path("gustaw") / "claude_server"
+
+
+def xdg_folder(variable: str, default: str) -> Path:
+    """The folder of the server below the XDG base folder of ``variable``, e.g. XDG_CONFIG_HOME."""
+    base = os.environ.get(variable) or str(Path.home() / default)
+    return Path(base) / APP_FOLDER
+
+
+LOCAL_CONFIG = xdg_folder("XDG_CONFIG_HOME", ".config") / "local.yaml"
+LOG_FILE = xdg_folder("XDG_STATE_HOME", ".local/state") / "logs" / "server.log"
 COMPONENTS = ("api", "claude_session", "watchdog")
 LANGUAGES = ("en", "pl")
 
