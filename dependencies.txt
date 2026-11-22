@@ -1,5 +1,6 @@
 # Folders of the shareable submodules that gustaw_claude_server uses (rule submodule-dependencies of maya-agent-kit).
 # The layouts: the project in projects/gustaw/ of a workspace, a clone next to the project, a clone in the project.
+# A vault can also be in a folder vaults/ next to the project.
 [maya-agent-kit]
 ../../../maya
 ../maya
@@ -9,6 +10,7 @@
 
 [vault-claude_server]
 ../../../vaults/vault-claude_server
+../vaults/vault-claude_server
 ../vault-claude_server
 ./vault-claude_server
 
