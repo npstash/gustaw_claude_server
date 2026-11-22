@@ -61,7 +61,7 @@ def test_deleted_session_stays_deleted_after_a_failed_clear(root: Path) -> None:
 
     async def scenario() -> None:
         first_run = make(store, root)
-        record = await first_run.create("c", ".", False)
+        record = await first_run.create("c", ".", False, "opus", "medium")
         old, new = store.add(root), store.add(root)
         await first_run.bind(record.id, old)
         store.clear_error = ChatStoreError("busy")
@@ -74,9 +74,8 @@ def test_deleted_session_stays_deleted_after_a_failed_clear(root: Path) -> None:
     run(scenario)
 
 
-@pytest.mark.xfail(strict=True, reason="risk: a session without model in its tag follows the default of the "
-                                       "configuration at each process start")
 def test_new_session_keeps_the_default_model_of_its_creation(root: Path) -> None:
+    """A fixed risk: a session has its own model and effort from its creation; a new default does not change it."""
     async def scenario() -> None:
         rig = Rig(root)
         sid = await rig.create()
@@ -85,7 +84,7 @@ def test_new_session_keeps_the_default_model_of_its_creation(root: Path) -> None
         assert tag is not None and (tag.model, tag.effort) == ("opus", "medium")
         await rig.timer.advance(61)                          # the grace ends the process
         assert rig.sessions.open_sessions() == 0
-        rig.config["claude.model"], rig.config["claude.effort"] = "sonnet", "high"
+        rig.config["claude.default_model"], rig.config["claude.default_effort"] = "sonnet", "high"
         await rig.command(sid, "second")
         await settle()
         assert len(rig.clients) == 2

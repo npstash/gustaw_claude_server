@@ -125,12 +125,13 @@ class Server:
         self._detector_factory = detector_factory
         self.hub = EventHub(lambda: config.get_float("server.reply_replay_s"))
         # The catalogue logs an ERROR if WORKSPACE_ROOT is not usable.
-        self.catalogue = Catalogue(store, self.values.get_str("server.workspace_root"))
+        self.catalogue = Catalogue(store, self.values.get_str("server.workspace_root"), defaults=lambda: (
+            config.get_str("claude.default_model"), config.get_str("claude.default_effort")))
         factory: Callable[[ClaudeAgentOptions], AgentClient] = client_factory or ClaudeSDKClient
         self.sessions = Sessions(
             hub=self.hub, catalogue=self.catalogue, get=self.values.get, env=self._claude_env,
             detect=detector_factory(as_str_list("language.supported", config.get("language.supported"))),
-            set_config=self.keep_config, client_factory=factory, sleep=sleep)
+            client_factory=factory, sleep=sleep)
         self.api = Api(self)
         self._exit: asyncio.Future[int] | None = None
         self.port: int | None = None
@@ -164,12 +165,8 @@ class Server:
     async def set_config(self, key: str, value: JsonValue) -> JsonValue:
         """Save a value from ``PUT /config/{key}``.
 
-        A model or an effort is only the default of new sessions. The open sessions keep their values.
+        DEFAULT_MODEL and DEFAULT_EFFORT change only the values that a client sees. No session changes.
         """
-        return self._store(key, value)
-
-    def keep_config(self, key: str, value: JsonValue) -> JsonValue:
-        """Save the value of a ``/model`` or ``/effort`` slash command as the default of new sessions."""
         return self._store(key, value)
 
     def request_exit(self, code: int) -> None:

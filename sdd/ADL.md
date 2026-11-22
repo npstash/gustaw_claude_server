@@ -137,3 +137,9 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261121-05 Nestor fc88c89310b7 Without a vault, the git credential helper reads the GitHub token only from the file of CLAUDE_SERVER_GIT_TOKEN_FILE; the server gives the sessions the path, never the token
 - 20261121-06 Nestor fc88c89310b7 prepare.sh writes the deploy folder /home/nestor/containers/claude_server; update.sh builds and tags the image, then runs prepare.sh and docker compose up -d; --no-up skips the last step
 - 20261121-07 Nestor fc88c89310b7 A host adds the vault and the vault tool with compose.override.yaml; prepare.sh --override copies it and writes their folders into .env
+- 20261122-01 Nestor 2b146710f6c7 A session gets its model, effort and tool policy at its creation; they stay in its tag; no configuration value changes a session
+- 20261122-02 Nestor 2b146710f6c7 claude.default_model and claude.default_effort (DEFAULT_MODEL, DEFAULT_EFFORT) are the starting values of a client; DEFAULT_EFFORT is also the effort of a new session that gives none
+- 20261122-03 Nestor 2b146710f6c7 /model and /effort change only their session; they keep only a value of GET /models or GET /efforts
+- 20261122-04 Nestor 2b146710f6c7 The tool policy maps to the options tools (allowlist) and disallowed_tools (denylist) of Claude Code
+- 20261122-05 Opus-5.5 2b146710f6c7 A settings change sets the model of an open process with set_model; a new effort ends the process, and the next start resumes the chat
+- 20261122-06 Opus-5.5 2b146710f6c7 GET /models lists claude.models, a configured list; an alias gets the name "Claude" and the alias

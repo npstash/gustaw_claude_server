@@ -30,8 +30,9 @@ server:
 claude:
   git_credentials: {{entry: "GitHub test 01", key: token}}
   permission_mode: auto
-  model: opus
-  effort: medium
+  models: [opus, sonnet, haiku]
+  default_model: opus
+  default_effort: medium
   voice_mode_prefix: "[Voice mode] This command was spoken. The reply will be spoken."
   silence_restart_s: 3600
 language:
@@ -232,7 +233,7 @@ class Harness:
             return resp.status, answer
 
     async def create(self, workspace: str = "x", client: str = "voice_code", force: bool = True) -> str:
-        status, body = await self.call("POST", "/sessions", {"client": client, "workspace": workspace,
+        status, body = await self.call("POST", "/sessions", {"model": "opus", "client": client, "workspace": workspace,
                                                              "force": force})
         if status != 201:
             raise AssertionError(f"create gave {status}: {body}")

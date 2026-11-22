@@ -17,9 +17,10 @@ from . import config as cfg
 from . import logs, messages, sse
 from .jsontypes import JsonObject, JsonValue
 
-from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError
+from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError, tool_policy
 from .hub import StreamSource, Subscriber
 from .session import Busy, SessionManager
+from .settings import EFFORTS
 from .workspace import InvalidWorkspaceError, WorkspaceNotFoundError
 
 log = logs.get("api")
@@ -30,6 +31,10 @@ class ConfigPort(Protocol):
     """What the routes use of the configuration."""
 
     def items(self) -> list[tuple[str, JsonValue]]: ...
+
+    def get_str(self, key: str) -> str: ...
+
+    def get_list(self, key: str) -> list[JsonValue]: ...
 
 
 class ServerPort(Protocol):
@@ -55,6 +60,11 @@ class ServerPort(Protocol):
     def applies_at_restart(self, key: str) -> bool: ...
 
     async def set_config(self, key: str, value: JsonValue) -> JsonValue: ...
+
+
+def model_name(model: str) -> str:
+    """A name for a person: an alias, e.g. opus, gives "Claude Opus"; a full ID stays."""
+    return model if "-" in model else f"Claude {model.capitalize()}"
 
 
 def _json(name: str, body: JsonObject, status: int = 200) -> web.Response:
@@ -103,6 +113,9 @@ class Api:
         app.add_routes([
             web.get("/status", self.status),
             web.get("/events", self.agent_events),
+            web.get("/models", self.models),
+            web.get("/efforts", self.efforts),
+            web.put("/sessions/{id}/settings", self.session_settings),
             web.post("/sessions", self.session_create),
             web.get("/sessions", self.session_list),
             web.get("/sessions/{id}", self.session_get),
@@ -161,12 +174,60 @@ class Api:
 
     # --- sessions -------------------------------------------------------------------
 
+    def _models(self) -> list[str]:
+        return [str(m) for m in self.server.config.get_list("claude.models")]
+
+    def _check_settings(self, model: str | None, effort: str | None) -> str | None:
+        """The reason why a model or an effort is not valid, or None."""
+        if model is not None and model not in self._models():
+            return f"the model {model} is not in GET /models"
+        if effort is not None and effort not in EFFORTS:
+            return f"the effort {effort} is not in GET /efforts"
+        return None
+
+    async def models(self, request: web.Request) -> web.Response:
+        models: list[JsonValue] = [{"id": m, "name": model_name(m)} for m in self._models()]
+        return _json("ModelList", {"models": models, "default": self.server.config.get_str("claude.default_model")})
+
+    async def efforts(self, request: web.Request) -> web.Response:
+        efforts: list[JsonValue] = list(EFFORTS)
+        return _json("EffortList", {"efforts": efforts,
+                                    "default": self.server.config.get_str("claude.default_effort")})
+
+    async def session_settings(self, request: web.Request) -> web.Response:
+        session_id = request.match_info["id"]
+        try:
+            body = await self._body(request, "SessionSettingsRequest")
+        except (ValueError, messages.MessageError) as exc:
+            return _error(400, "bad_request", str(exc))
+        model = _text(body, "model") if "model" in body else None
+        effort = _text(body, "effort") if "effort" in body else None
+        reason = self._check_settings(model, effort)
+        if reason is not None:
+            return _error(400, "invalid_setting", reason)
+        try:
+            await self.server.sessions.set_settings(session_id, model, effort)
+        except Busy as exc:
+            return _error(409, "busy", str(exc))
+        record = await self.server.catalogue.get(session_id)
+        if record is None:
+            return _unknown_session(session_id)
+        return _json("Session", self.server.catalogue.body(record))
+
     async def session_create(self, request: web.Request) -> web.Response:
         try:
             body = await self._body(request, "SessionCreateRequest")
             force = body.get("force", False)
+            model = _text(body, "model")
+            effort = _text(body, "effort", self.server.config.get_str("claude.default_effort"))
+            reason = self._check_settings(model, effort)
+            if reason is not None:
+                return _error(400, "invalid_setting", reason)
+            tools = tool_policy(body["tools"]) if "tools" in body else None
+            if "tools" in body and tools is None:
+                return _error(400, "bad_request", "tools is not a valid tool policy")
             record = await self.server.catalogue.create(_text(body, "client"), _text(body, "workspace"),
-                                                        force is True)
+                                                        force is True, model, effort, tools)
         except WorkspaceNotFoundError as exc:
             if self.server.catalogue.root_error is not None:
                 # The ERROR line of the start came before the Agent Broker opened the agent stream.

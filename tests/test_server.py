@@ -116,9 +116,9 @@ def test_no_tls_and_no_authentication(tmp_path: Path) -> None:
 def test_create_get_list_session(tmp_path: Path) -> None:
     async def scenario() -> tuple[Reply, Reply, Reply, Reply, Path]:
         async with Harness(tmp_path) as h:
-            created = check("Session", await h.call("POST", "/sessions", {"client": "voice_code",
+            created = check("Session", await h.call("POST", "/sessions", {"model": "opus", "client": "voice_code",
                                                                             "workspace": "x", "force": True}))
-            other = check("Session", await h.call("POST", "/sessions", {"client": "web", "workspace": "/"}))
+            other = check("Session", await h.call("POST", "/sessions", {"model": "opus", "client": "web", "workspace": "/"}))
             one = check("Session", await h.call("GET", f"/sessions/{field(created[1], 'id')}"))
             listed = check("SessionList", await h.call("GET", "/sessions"))
             return created, other, one, listed, h.root
@@ -143,17 +143,17 @@ def test_create_without_force_and_errors(tmp_path: Path) -> None:
             (h.root / "link").symlink_to(h.tmp / "elsewhere")
             (h.root / "have").mkdir()
             out: dict[str, Reply] = {}
-            out["missing"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "nothing"})
-            out["force_false"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "nothing",
+            out["missing"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "nothing"})
+            out["force_false"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "nothing",
                                                                     "force": False})
-            out["have"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "./have"})
-            out["nested"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "a/b", "force": True})
-            out["outside"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "../x", "force": True})
-            out["symlink"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "link"})
+            out["have"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "./have"})
+            out["nested"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "a/b", "force": True})
+            out["outside"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "../x", "force": True})
+            out["symlink"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "link"})
             out["no_client"] = await h.call("POST", "/sessions", {"workspace": "x"})
-            out["empty"] = await h.call("POST", "/sessions", {"client": "c", "workspace": ""})
-            out["force_type"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "x", "force": "yes"})
-            out["extra"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "x", "agent": "claude"})
+            out["empty"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": ""})
+            out["force_type"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "x", "force": "yes"})
+            out["extra"] = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "x", "agent": "claude"})
             out["not_json"] = await h.call("POST", "/sessions", raw="not json")
             out["no_folder"] = await h.call("GET", "/sessions")
             return out
@@ -742,7 +742,7 @@ def test_invalid_root_gives_404_and_an_error_log(tmp_path: Path) -> None:
     async def scenario() -> tuple[Reply, Reply, Reply, Reply, list[Event]]:
         async with Harness(tmp_path, root=missing) as h:
             late = await h.stream("/events")             # as the Agent Broker: it opens the stream after the start
-            created = await h.call("POST", "/sessions", {"client": "c", "workspace": "x", "force": True})
+            created = await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "x", "force": True})
             refused = await late.wait_for(lambda e: e[0] == "log" and e[1]["level"] == "ERROR")
             assert str(missing) in field(refused[1], "message")
             status = check("AgentStatus", await h.call("GET", "/status"))
@@ -772,7 +772,7 @@ def test_root_in_the_clone_of_the_system_gives_404(tmp_path: Path, monkeypatch: 
 
     async def scenario() -> Reply:
         async with Harness(tmp_path, root=clone / "inside") as h:
-            return await h.call("POST", "/sessions", {"client": "c", "workspace": "x", "force": True})
+            return await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "x", "force": True})
 
     status, body = run(scenario())
     assert status == 404 and body["error"] == "workspace_not_found"
@@ -832,24 +832,24 @@ def test_workspace_root_keeps_the_start_value_until_restart(tmp_path: Path) -> N
     async def scenario() -> tuple[Reply, str]:
         async with Harness(tmp_path) as h:
             await h.call("PUT", "/config/server.workspace_root", {"value": (h.tmp / "other").as_posix()})
-            return await h.call("POST", "/sessions", {"client": "c", "workspace": "x", "force": True}), str(h.root)
+            return await h.call("POST", "/sessions", {"model": "opus", "client": "c", "workspace": "x", "force": True}), str(h.root)
 
     (status, body), root = run(scenario())
     assert status == 201 and field(body, "workspace_path").startswith(str(Path(root).resolve()))
 
 
-def test_model_and_effort_change_only_the_default(tmp_path: Path) -> None:
-    """PUT /config does not change the open sessions. New processes use the new values."""
+def test_default_values_change_no_session(tmp_path: Path) -> None:
+    """PUT /config of DEFAULT_MODEL and DEFAULT_EFFORT changes only the lists. Each session keeps its settings."""
     behaviour = Behaviour()
     behaviour.answer = answer_with("ok")
 
-    async def scenario() -> tuple[list[FakeClient], dict[str, str], list[Event]]:
+    async def scenario() -> tuple[list[FakeClient], dict[str, str], list[Event], JsonValue, JsonValue]:
         async with Harness(tmp_path, behaviour) as h:
             first = await h.create("x")
             one = await h.session_stream(first)
             await h.idle(first)
             applied: dict[str, str] = {}
-            for key, value in (("claude.model", "sonnet"), ("claude.effort", "high")):
+            for key, value in (("claude.default_model", "sonnet"), ("claude.default_effort", "high")):
                 status, body = await h.call("PUT", f"/config/{key}", {"value": value})
                 assert status == 200, body
                 applied[key] = field(body, "applied")
@@ -857,19 +857,59 @@ def test_model_and_effort_change_only_the_default(tmp_path: Path) -> None:
             second = await h.create("y")
             await h.session_stream(second)
             await h.idle(second)
-            return list(behaviour.clients), applied, [e for e in one.events if e[0] in ("reply", "state")]
+            _, models = await h.call("GET", "/models")
+            _, efforts = await h.call("GET", "/efforts")
+            return list(behaviour.clients), applied, [e for e in one.events if e[0] in ("reply", "state")], \
+                models, efforts
 
-    clients, applied, events = run(scenario())
-    assert applied == {"claude.model": "now", "claude.effort": "now"}
+    clients, applied, events, models, efforts = run(scenario())
+    assert applied == {"claude.default_model": "now", "claude.default_effort": "now"}
     assert len(clients) == 2
     assert clients[0].models == [] and clients[0].prompts == []
     assert (clients[0].options.model, clients[0].options.effort) == ("opus", "medium")
-    assert (clients[1].options.model, clients[1].options.effort) == ("sonnet", "high")
+    assert (clients[1].options.model, clients[1].options.effort) == ("opus", "high")   # no effort: the default
     assert events == [events[0]]                          # no reply and no state change
+    assert isinstance(models, dict) and models["default"] == "sonnet"
+    assert models["models"] == [{"id": "opus", "name": "Claude Opus"}, {"id": "sonnet", "name": "Claude Sonnet"},
+                                {"id": "haiku", "name": "Claude Haiku"}]
+    assert efforts == {"efforts": ["low", "medium", "high", "xhigh", "max"], "default": "high"}
 
 
-def test_slash_setting_changes_its_session_and_the_default(tmp_path: Path) -> None:
-    """/effort typed in a session changes its tag and the configuration, not the other sessions."""
+def test_session_settings_and_tools_through_the_api(tmp_path: Path) -> None:
+    behaviour = Behaviour()
+    behaviour.answer = answer_with("ok")
+
+    async def scenario() -> dict[str, tuple[int, JsonValue]]:
+        async with Harness(tmp_path, behaviour) as h:
+            out: dict[str, tuple[int, JsonValue]] = {}
+            out["created"] = await h.call("POST", "/sessions", {
+                "client": "scanner", "workspace": "web", "force": True, "model": "sonnet", "effort": "low",
+                "tools": {"allow": ["WebSearch", "WebFetch"], "deny": []}})
+            created = out["created"][1]
+            sid = str(created["id"]) if isinstance(created, dict) else ""
+            out["changed"] = await h.call("PUT", f"/sessions/{sid}/settings", {"model": "opus"})
+            out["bad_model"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "x", "force": True,
+                                                                  "model": "gpt"})
+            out["bad_effort"] = await h.call("PUT", f"/sessions/{sid}/settings", {"effort": "ultracode"})
+            out["no_model"] = await h.call("POST", "/sessions", {"client": "c", "workspace": "x", "force": True})
+            out["unknown"] = await h.call("PUT", f"/sessions/{uuid.uuid4()}/settings", {"model": "opus"})
+            return out
+
+    out = run(scenario())
+    status, created = out["created"]
+    assert status == 201 and isinstance(created, dict)
+    assert (created["model"], created["effort"]) == ("sonnet", "low")
+    assert created["tools"] == {"allow": ["WebFetch", "WebSearch"], "deny": []}
+    status, changed = out["changed"]
+    assert status == 200 and isinstance(changed, dict) and (changed["model"], changed["effort"]) == ("opus", "low")
+    for key in ("bad_model", "bad_effort"):
+        status, body = out[key]
+        assert status == 400 and isinstance(body, dict) and body["error"] == "invalid_setting", key
+    assert out["no_model"][0] == 400 and out["unknown"][0] == 404
+
+
+def test_slash_setting_changes_its_session_only(tmp_path: Path) -> None:
+    """/effort typed in a session changes its tag only: not the default and not the other sessions."""
     behaviour = Behaviour()
 
     def respond(client: FakeClient, prompt: str) -> list[Message]:
@@ -893,15 +933,15 @@ def test_slash_setting_changes_its_session_and_the_default(tmp_path: Path) -> No
             record = await h.server.catalogue.get(first)
             assert record is not None and record.claude_session_id is not None
             tag = decode_tag(h.store.chats[record.claude_session_id].tag)
-            return list(behaviour.clients), first, h.config.get("claude.effort"), tag
+            return list(behaviour.clients), first, h.config.get("claude.default_effort"), tag
 
     clients, first, effort, tag = run(scenario())
     assert len(clients) == 2
     origin = next(client for client in clients if client.prompts == ["/effort high"])
     other = next(client for client in clients if client is not origin)
     assert other.prompts == [] and other.models == []
-    assert effort == "high"
-    assert tag is not None and tag.session == first and tag.effort == "high" and tag.model is None
+    assert effort == "medium"                              # the default does not change
+    assert tag is not None and tag.session == first and tag.effort == "high" and tag.model == "opus"
 
 
 def test_slash_commands_have_no_prefix_done_and_unknown(tmp_path: Path) -> None:
@@ -930,7 +970,8 @@ def test_slash_commands_have_no_prefix_done_and_unknown(tmp_path: Path) -> None:
                 await h.idle(sid)
                 replies.append(reply[1])
             await asyncio.sleep(0.1)
-            return behaviour.clients[-1], replies, h.config.get("claude.model"), h.config.get("claude.effort")
+            return behaviour.clients[-1], replies, h.config.get("claude.default_model"), \
+                h.config.get("claude.default_effort")
 
     client, replies, model, effort = run(scenario())
     assert client.prompts[:3] == ["/compact", "/model sonnet", "/effort high"]      # no voice-mode prefix
@@ -938,7 +979,7 @@ def test_slash_commands_have_no_prefix_done_and_unknown(tmp_path: Path) -> None:
     assert [r["message"] for r in replies[:3]] == ["Done.", "Set model to `Sonnet` for this session only",
                                                   "Unknown command /status"]
     assert all(r["language"] == "en" for r in replies)
-    assert model == "sonnet" and effort == "high"          # a slash command keeps the value in the configuration
+    assert model == "opus" and effort == "medium"          # a slash command changes no default
 
 
 # --- small parts ----------------------------------------------------------------------------------

@@ -216,13 +216,15 @@ def test_tag_round_trip() -> None:
     tag = Tag(client="voice_code", session="s-1", created_at=T0)
     text = encode_tag(tag)
     assert json.loads(text) == {"client": "voice_code", "session": "s-1", "created_at": "2026-11-16T10:00:00.000Z",
-                                "model": None, "effort": None}
+                                "model": None, "effort": None, "tools": None}
     assert decode_tag(text) == tag
     assert decode_tag(encode_tag(replace(tag, client=None))) == replace(tag, client=None)
     assert decode_tag('{"client":null,"session":"s","created_at":"2026-11-16T10:00:00+00:00"}') == Tag(None, "s", T0)
-    with_settings = replace(tag, model="sonnet", effort="high")
+    with_settings = replace(tag, model="sonnet", effort="high", tools={"allow": ["WebFetch"], "deny": []})
     assert json.loads(encode_tag(with_settings))["model"] == "sonnet"
     assert decode_tag(encode_tag(with_settings)) == with_settings
+    bad_tools = '{"client":null,"session":"s","created_at":"2026-11-16T10:00:00Z","tools":{"allow":"x","deny":[]}}'
+    assert decode_tag(bad_tools) is None
 
 
 def test_tag_without_the_settings_stays_valid() -> None:
@@ -261,7 +263,7 @@ def test_new_session_lives_in_memory(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue: SessionCatalogue = make(store, root)
-        record = await catalogue.create("voice_code", "/project", True)
+        record = await catalogue.create("voice_code", "/project", True, "opus", "medium")
         assert uuid.UUID(record.id)
         assert (record.workspace, record.workspace_path) == ("project", root / "project")
         assert (record.claude_session_id, record.title, record.client) == (None, None, "voice_code")
@@ -284,9 +286,9 @@ def test_create_errors(root: Path) -> None:
     async def scenario() -> None:
         catalogue = make(FakeChatStore(), root)
         with pytest.raises(WorkspaceNotFoundError):
-            await catalogue.create("c", "missing", False)
+            await catalogue.create("c", "missing", False, "opus", "medium")
         with pytest.raises(InvalidWorkspaceError):
-            await catalogue.create("c", "a/b", True)
+            await catalogue.create("c", "a/b", True, "opus", "medium")
         assert await catalogue.list() == []
 
     run(scenario)
@@ -301,7 +303,7 @@ def test_unusable_root(tmp_path: Path, own_clone: Path) -> None:
             catalogue = make(store, root)
             assert catalogue.root_error is not None
             with pytest.raises(WorkspaceNotFoundError, match=re.escape(catalogue.root_error)):
-                await catalogue.create("c", ".", True)
+                await catalogue.create("c", ".", True, "opus", "medium")
             assert await catalogue.list() == []
 
     run(scenario)
@@ -312,7 +314,7 @@ def test_bind_writes_the_tag_when_the_chat_file_exists(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("voice_code", ".", False)
+        record = await catalogue.create("voice_code", ".", False, "opus", "medium")
         claude_id = str(uuid.uuid4())
         await catalogue.bind(record.id, claude_id)          # Claude Code has no file yet
         assert store.tags_written == []
@@ -321,7 +323,7 @@ def test_bind_writes_the_tag_when_the_chat_file_exists(root: Path) -> None:
         store.add(root, chat_id=claude_id, title="Fix the build", modified=T0 + timedelta(minutes=5))
         assert [r.id for r in await catalogue.list()] == [record.id]   # no second session for the chat
         await catalogue.bind(record.id, claude_id)
-        assert tag_of(store, claude_id) == Tag("voice_code", record.id, T0)
+        assert tag_of(store, claude_id) == Tag("voice_code", record.id, T0, "opus", "medium")
         await catalogue.bind(record.id, claude_id)          # idempotent
         assert len(store.tags_written) == 1
         current = await catalogue.get(record.id)
@@ -343,13 +345,13 @@ def test_bind_writes_the_tag_again_when_it_is_lost(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         claude_id = store.add(root)
         await catalogue.bind(record.id, claude_id)
         store.chats[claude_id] = replace(store.chats[claude_id], tag=None)   # out of the tail of the file
         await catalogue.bind(record.id, claude_id)
         assert len(store.tags_written) == 2
-        assert tag_of(store, claude_id) == Tag("c", record.id, T0)
+        assert tag_of(store, claude_id) == Tag("c", record.id, T0, "opus", "medium")
 
     run(scenario)
 
@@ -360,7 +362,7 @@ def test_bind_with_a_time_finer_than_the_tag_writes_one_tag(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = Catalogue(store, root, now=lambda: T0 + timedelta(microseconds=123456))
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         chat = store.add(root)
         for _ in range(3):
             await catalogue.bind(record.id, chat)
@@ -374,7 +376,7 @@ def test_failed_tag_write_is_retried(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         claude_id = store.add(root)
         store.tag_error = ChatStoreError("disk full")
         await catalogue.bind(record.id, claude_id)
@@ -382,7 +384,7 @@ def test_failed_tag_write_is_retried(root: Path) -> None:
         assert [r.id for r in await catalogue.list()] == [record.id]
         store.tag_error = None
         await catalogue.bind(record.id, claude_id)
-        assert tag_of(store, claude_id) == Tag("c", record.id, T0)
+        assert tag_of(store, claude_id) == Tag("c", record.id, T0, "opus", "medium")
 
     run(scenario)
 
@@ -425,7 +427,7 @@ def test_new_chat_after_clear_clears_the_tag_of_the_old_chat(root: Path) -> None
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         first = store.add(root)
         await catalogue.bind(record.id, first)
         second = str(uuid.uuid4())
@@ -436,7 +438,7 @@ def test_new_chat_after_clear_clears_the_tag_of_the_old_chat(root: Path) -> None
         await catalogue.bind(record.id, second)
         assert store.cleared == [first] and store.deleted == []
         assert first in store.chats and tag_of(store, first) is None
-        assert tag_of(store, second) == Tag("c", record.id, T0)
+        assert tag_of(store, second) == Tag("c", record.id, T0, "opus", "medium")
         await catalogue.bind(record.id, second)
         assert store.cleared == [first]                      # one time only
         for catalogue_ in (catalogue, make(store, root)):
@@ -496,12 +498,12 @@ def test_failed_clear_of_the_old_tag_is_retried(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         first, second = store.add(root), store.add(root)
         await catalogue.bind(record.id, first)
         store.clear_error = ChatStoreError("busy")
         await catalogue.bind(record.id, second)
-        assert tag_of(store, second) == Tag("c", record.id, T0) and tag_of(store, first) is not None
+        assert tag_of(store, second) == Tag("c", record.id, T0, "opus", "medium") and tag_of(store, first) is not None
         assert [(r.id, r.claude_session_id) for r in await catalogue.list()] == [(record.id, second)]
         store.clear_error = None
         await catalogue.bind(record.id, second)
@@ -516,12 +518,12 @@ def test_missing_old_chat_needs_no_clear(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         gone = str(uuid.uuid4())
         await catalogue.bind(record.id, gone)               # no file
         new = store.add(root)
         await catalogue.bind(record.id, new)
-        assert store.cleared == [] and tag_of(store, new) == Tag("c", record.id, T0)
+        assert store.cleared == [] and tag_of(store, new) == Tag("c", record.id, T0, "opus", "medium")
         store.add(root, chat_id=gone)                        # a file after the bind: no second try
         await catalogue.bind(record.id, new)
         assert store.cleared == []
@@ -535,19 +537,19 @@ def test_settings_of_a_session_go_into_its_tag(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
-        other = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
+        other = await catalogue.create("c", ".", False, "opus", "medium")
         await catalogue.set_setting(record.id, "model", "sonnet")     # only in memory: no tag yet
         assert store.tags_written == []
         current = await catalogue.get(record.id)
-        assert current is not None and (current.model, current.effort) == ("sonnet", None)
+        assert current is not None and (current.model, current.effort) == ("sonnet", "medium")
         chat = store.add(root)
         await catalogue.bind(record.id, chat)
-        assert tag_of(store, chat) == Tag("c", record.id, T0, "sonnet", None)
+        assert tag_of(store, chat) == Tag("c", record.id, T0, "sonnet", "medium")
         await catalogue.set_setting(record.id, "effort", "high")
         assert tag_of(store, chat) == Tag("c", record.id, T0, "sonnet", "high")
         unchanged = await catalogue.get(other.id)
-        assert unchanged is not None and (unchanged.model, unchanged.effort) == (None, None)
+        assert unchanged is not None and (unchanged.model, unchanged.effort) == ("opus", "medium")
         later = await make(store, root).get(record.id)
         assert later is not None and (later.model, later.effort) == ("sonnet", "high")
         await catalogue.set_setting(record.id, "model", None)
@@ -570,13 +572,13 @@ def test_bind_repairs_an_older_tag_of_the_session(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         chat = store.add(root)
         await catalogue.bind(record.id, chat)
         await catalogue.set_setting(record.id, "model", "sonnet")
-        store.chats[chat] = replace(store.chats[chat], tag=encode_tag(Tag("c", record.id, T0)))
+        store.chats[chat] = replace(store.chats[chat], tag=encode_tag(Tag("c", record.id, T0, "opus", "medium")))
         await catalogue.bind(record.id, chat)
-        assert tag_of(store, chat) == Tag("c", record.id, T0, "sonnet", None)
+        assert tag_of(store, chat) == Tag("c", record.id, T0, "sonnet", "medium")
         count = len(store.tags_written)
         await catalogue.bind(record.id, chat)
         assert len(store.tags_written) == count
@@ -746,10 +748,10 @@ def test_delete(root: Path, tmp_path: Path) -> None:
         assert outside in store.chats
         assert not await catalogue.delete("unknown")
 
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         assert await catalogue.delete(record.id)            # only in memory
         assert await catalogue.get(record.id) is None
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         chat = store.add(root)
         await catalogue.bind(record.id, chat)
         assert await catalogue.delete(record.id)
@@ -763,7 +765,7 @@ def test_delete_failure_keeps_the_session(root: Path) -> None:
 
     async def scenario() -> None:
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         chat = store.add(root)
         await catalogue.bind(record.id, chat)
         store.delete_error = ChatStoreError("busy")
@@ -777,7 +779,7 @@ def test_delete_failure_keeps_the_session(root: Path) -> None:
 def test_state_source(root: Path) -> None:
     async def scenario() -> None:
         catalogue = make(FakeChatStore(), root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         states: dict[str, SessionState] = {record.id: "working"}
         catalogue.set_state_source(lambda session_id: states.get(session_id, "idle"))
         assert messages.validate("Session", catalogue.body(record))["state"] == "working"
@@ -848,10 +850,10 @@ def test_sdk_store_on_real_files(home: Path, root: Path) -> None:
         assert [(r.id, r.client, r.workspace) for r in found] == [(plain, None, "x")]
         messages.validate("Session", catalogue.body(found[0]))
 
-        record = await catalogue.create("voice_code", "x", False)
+        record = await catalogue.create("voice_code", "x", False, "opus", "medium")
         await catalogue.bind(record.id, plain)              # the API session takes over the chat
         info = await store.get_chat(plain)
-        assert info is not None and decode_tag(info.tag) == Tag("voice_code", record.id, T0)
+        assert info is not None and decode_tag(info.tag) == Tag("voice_code", record.id, T0, "opus", "medium")
         assert await make(store, root).get(record.id) is not None
         assert await make(store, root).get(plain) is None
 
@@ -904,7 +906,7 @@ def test_sdk_store_tag_out_of_the_tail_is_written_again(home: Path, root: Path) 
     async def scenario() -> None:
         store = SdkChatStore(home)
         catalogue = make(store, root)
-        record = await catalogue.create("c", ".", False)
+        record = await catalogue.create("c", ".", False, "opus", "medium")
         await catalogue.bind(record.id, chat)
         assert [r.id for r in await make(store, root).list()] == [record.id]
         line = {"type": "assistant", "uuid": str(uuid.uuid4()), "sessionId": chat, "cwd": str(root),
@@ -916,7 +918,7 @@ def test_sdk_store_tag_out_of_the_tail_is_written_again(home: Path, root: Path) 
         assert [r.id for r in await make(store, root).list()] == [chat]    # a restart now gives the Claude ID
         await catalogue.bind(record.id, chat)
         info = await store.get_chat(chat)
-        assert info is not None and decode_tag(info.tag) == Tag("c", record.id, T0)
+        assert info is not None and decode_tag(info.tag) == Tag("c", record.id, T0, "opus", "medium")
         assert file.read_text(encoding="utf-8").count('{"type":"tag"') == 2
 
     run(scenario)
@@ -940,7 +942,7 @@ def test_sdk_store_fallback_finds_the_session_after_a_restart(home: Path, root: 
     async def scenario() -> None:
         store = SdkChatStore(home)
         catalogue = make(store, root)
-        record = await catalogue.create("voice_code", ".", False)
+        record = await catalogue.create("voice_code", ".", False, "opus", "medium")
         await catalogue.bind(record.id, cleared)
         await catalogue.set_setting(record.id, "effort", "high")
         await catalogue.bind(record.id, chat)                # /clear: the tag of the old chat is cleared
@@ -954,7 +956,7 @@ def test_sdk_store_fallback_finds_the_session_after_a_restart(home: Path, root: 
         assert found is not None and found.claude_session_id == chat
         assert (found.client, found.created_at, found.effort) == ("voice_code", T0, "high")
         info = await store.get_chat(chat)
-        assert info is not None and decode_tag(info.tag) == Tag("voice_code", record.id, T0, None, "high")
+        assert info is not None and decode_tag(info.tag) == Tag("voice_code", record.id, T0, "opus", "high")
         assert {r.id for r in await make(store, root).list()} == {record.id, cleared}
 
     run(scenario)

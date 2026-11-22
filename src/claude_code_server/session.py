@@ -67,6 +67,10 @@ class SessionManager(Protocol):
         """Interrupt the running command. Give the state. No command or no process: no action."""
         ...
 
+    async def set_settings(self, session_id: str, model: str | None, effort: str | None) -> None:
+        """Change the model or the effort of a session. Raise Busy (409) if a command runs."""
+        ...
+
     async def delete(self, session_id: str) -> bool:
         """End the process, delete the session and end its streams. Give False if it does not exist."""
         ...
@@ -93,9 +97,8 @@ class Sessions(SessionManager):
 
     The constructor sets the stream listener of the hub and the state source of the catalogue.
     ``get`` gives a configuration value. ``env`` gives the environment of Claude Code: put no
-    HOME and no CLAUDE_CONFIG_DIR into it (see catalogue.SdkChatStore). ``set_config`` saves the
-    value of a ``/model`` or ``/effort`` slash command as the default of new sessions.
-    A change of ``claude.model`` or ``claude.effort`` does not change the open sessions.
+    HOME and no CLAUDE_CONFIG_DIR into it (see catalogue.SdkChatStore). Each session has its own
+    model, effort and tool policy; no configuration value changes them.
     ``client_factory``, ``clock`` and ``sleep`` are for tests.
     """
 
@@ -107,7 +110,6 @@ class Sessions(SessionManager):
         get: Callable[[str], JsonValue],
         env: Callable[[], dict[str, str]],
         detect: Detect,
-        set_config: Callable[[str, JsonValue], JsonValue] | None = None,
         client_factory: Callable[[ClaudeAgentOptions], AgentClient] = ClaudeSDKClient,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -125,7 +127,7 @@ class Sessions(SessionManager):
         self._closed = False
         self._context = ProcessContext(
             hub=hub, catalogue=catalogue, get=get, env=env, detect=self._language, client_factory=client_factory,
-            clock=clock, sleep=sleep, spawn=self._spawn, set_config=set_config)
+            clock=clock, sleep=sleep, spawn=self._spawn)
         hub.set_streams_listener(self._streams_changed)
         catalogue.set_state_source(self.state)
 
@@ -205,6 +207,10 @@ class Sessions(SessionManager):
                 raise SessionNotFoundError(session_id)
             return self.state(session_id)
         return await process.interrupt()
+
+    async def set_settings(self, session_id: str, model: str | None, effort: str | None) -> None:
+        process = await self._process(session_id)
+        await process.apply_settings(model, effort)
 
     async def delete(self, session_id: str) -> bool:
         async with self._lock:

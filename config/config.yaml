@@ -16,8 +16,9 @@ server:
 claude:
   git_credentials: {entry: "GitHub npstash/all 01", key: token, env: CLAUDE_SERVER_GIT_TOKEN}  # without a vault: only CLAUDE_SERVER_GIT_TOKEN_FILE
   permission_mode: auto
-  model: opus                # an alias or a full model ID; /model <name> changes it
-  effort: medium             # low, medium, high, xhigh or max; /effort <level> changes it
+  models: [opus, sonnet, haiku]   # the models that a session can use: aliases or full model IDs
+  default_model: opus        # DEFAULT_MODEL: the starting value of a client; it does not change a session
+  default_effort: medium     # DEFAULT_EFFORT: low, medium, high, xhigh or max; the effort of a new session that gives none
   voice_mode_prefix: "[Voice mode] This command was spoken and transcribed by speech recognition. It can contain recognition errors. The reply will be spoken."
   silence_restart_s: 3600    # an open command with no SDK event for this time restarts the process of that session
 

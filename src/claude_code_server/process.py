@@ -36,6 +36,7 @@ from .config import as_float, as_int, as_list, as_str
 from .jsontypes import JsonObject, JsonValue
 
 from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError, SessionState, SettingName
+from .settings import EFFORTS
 from .hub import SessionEvents
 from .language import Detect, ReplyLanguage
 from .slash import Slash, names, parse
@@ -70,11 +71,10 @@ NOTICE_DROPPED = "Claude sent nothing for too long. The Claude Code process of t
                  "The command is dropped."
 REPLY_DONE = "Done."
 REPLY_UNKNOWN = "Unknown command /{name}"
-# A slash command whose confirmation starts with this text is kept in the tag of the session and
-# in the configuration key.
-KEPT: dict[str, tuple[str, str, SettingName]] = {
-    "model": ("Set model to", "claude.model", "model"),
-    "effort": ("Set effort level to", "claude.effort", "effort"),
+# A slash command whose confirmation starts with this text is kept in the tag of this session only.
+KEPT: dict[str, tuple[str, SettingName]] = {
+    "model": ("Set model to", "model"),
+    "effort": ("Set effort level to", "effort"),
 }
 
 
@@ -116,6 +116,8 @@ class AgentClient(Protocol):
 
     async def interrupt(self) -> None: ...
 
+    async def set_model(self, model: str | None = None) -> None: ...
+
     async def get_server_info(self) -> Mapping[str, object] | None: ...
 
     def receive_messages(self) -> AsyncIterator[Message]: ...
@@ -134,7 +136,6 @@ class ProcessContext:
     clock: Callable[[], float]
     sleep: Callable[[float], Awaitable[None]]
     spawn: Callable[[Coroutine[object, object, None]], asyncio.Task[None]]  # a task that ends at shutdown
-    set_config: Callable[[str, JsonValue], JsonValue] | None = None    # save a value in the configuration
 
 
 class SessionProcess:
@@ -241,17 +242,26 @@ class SessionProcess:
     # --- options ----------------------------------------------------------------
 
     def options(self, cwd: Path, resume: str | None, model: str | None = None,
-                effort: str | None = None) -> ClaudeAgentOptions:
-        """The options of Claude Code. A model or an effort of None gives the value of the configuration."""
+                effort: str | None = None, tools: JsonObject | None = None) -> ClaudeAgentOptions:
+        """The options of Claude Code for the settings of the session.
+
+        A model or an effort of None (an older session) gives DEFAULT_MODEL or DEFAULT_EFFORT.
+        The tool policy: ``allow`` gives the only available tools; ``deny`` removes tools.
+        """
         session_id = self.session_id
+        allow = tools.get("allow") if tools is not None else None
+        deny = tools.get("deny") if tools is not None else None
+        available = [str(name) for name in allow] if isinstance(allow, list) else None
+        removed = [str(name) for name in deny] if isinstance(deny, list) else []
         return ClaudeAgentOptions(
             cwd=str(cwd),
             resume=resume,
-            model=model or self._str("claude.model") or None,
-            effort=effort or self._str("claude.effort") or None,  # type: ignore[arg-type]  # the SDK takes a fixed set of names
+            model=model or self._str("claude.default_model"),
+            effort=effort or self._str("claude.default_effort"),  # type: ignore[arg-type]  # the SDK takes a fixed set of names
             permission_mode=self._str("claude.permission_mode"),  # type: ignore[arg-type]  # the SDK takes a fixed set of names
             can_use_tool=self._approve,
-            disallowed_tools=["AskUserQuestion"],
+            tools=available,
+            disallowed_tools=["AskUserQuestion", *removed],
             env=self._ctx.env(),
             include_partial_messages=True,
             stderr=lambda line: log.debug("Session %s: Claude Code: %s", session_id, line.rstrip()),
@@ -313,7 +323,7 @@ class SessionProcess:
         if resume is not None and resume == self._skip_resume:
             resume = None
         self.claude_session_id = record.claude_session_id if resume is not None else None
-        options = self.options(record.workspace_path, resume, record.model, record.effort)
+        options = self.options(record.workspace_path, resume, record.model, record.effort, record.tools)
         try:
             client = await self._connect(options)
         except asyncio.CancelledError:
@@ -326,7 +336,7 @@ class SessionProcess:
                 raise
             self._resume_failed(resume, reason)
             resume = None
-            options = self.options(record.workspace_path, None, record.model, record.effort)
+            options = self.options(record.workspace_path, None, record.model, record.effort, record.tools)
             client = await self._connect(options)
         if self._ended:
             await self._release(client, None)
@@ -656,32 +666,58 @@ class SessionProcess:
         self.check_close()
 
     async def _keep_setting(self, slash: Slash, reply: str) -> None:
-        """/model and /effort: keep the value in the tag of this session and in the configuration.
+        """/model and /effort: keep the value in the tag of this session only.
 
-        The tag gives the value to the next process of this session. The configuration gives the
-        default of new sessions. The other open sessions keep their values. The configuration
-        validates the value first: a refused value, e.g. ``/effort ultracode``, does not go into the tag.
-        Else the next process start gets a value that the configuration does not allow.
+        The tag gives the value to the next process of this session. No other session and no default
+        changes. A value that the agent API does not offer, e.g. ``/effort ultracode``, is not kept.
         """
         if slash.name not in KEPT or not slash.args:
             return
-        confirmation, key, name = KEPT[slash.name]
+        confirmation, name = KEPT[slash.name]
         if not reply.startswith(confirmation):
             return
         value = slash.args.split()[0]
-        if self._ctx.set_config is not None:
-            try:
-                self._ctx.set_config(key, value)
-            except Exception as exc:  # noqa: BLE001 - for example a value that the validator refuses
-                log.warning("Session %s: %s was not saved: %s", self.session_id, key, exc)
-                return
-            log.info("Session %s: the default %s is now %s", self.session_id, key, value)
+        allowed = self.models() if name == "model" else list(EFFORTS)
+        if value not in allowed:
+            log.warning("Session %s: %s %s is not kept: it is not in %s", self.session_id, name, value,
+                        ", ".join(allowed))
+            return
         try:
             await self._ctx.catalogue.set_setting(self.session_id, name, value)
         except (SessionNotFoundError, ChatStoreError) as exc:
             log.warning("Session %s: the %s of the session was not saved: %s", self.session_id, name, exc)
         else:
             log.info("Session %s: %s is now %s", self.session_id, name, value)
+
+    def models(self) -> list[str]:
+        return [str(m) for m in as_list("claude.models", self._ctx.get("claude.models"))]
+
+    async def apply_settings(self, model: str | None, effort: str | None) -> None:
+        """Change the model or the effort of this session. Raise Busy if a command runs.
+
+        The tag keeps the values. A running process gets a new model at once. A new effort ends the
+        process: the next start resumes the chat with the new effort.
+        """
+        if self.current is not None or self.state == "working":
+            raise Busy("a command runs")
+        if model is not None:
+            await self._ctx.catalogue.set_setting(self.session_id, "model", model)
+        if effort is not None:
+            await self._ctx.catalogue.set_setting(self.session_id, "effort", effort)
+        client = self._client
+        if client is None:
+            return
+        if effort is not None:
+            in_use = self._in_use()
+            detached, pump = self._detach()
+            self._set_state("idle")
+            log.info("Session %s: Claude Code ends for the new effort %s", self.session_id, effort)
+            await self._release(detached, pump)
+            if in_use:
+                self.request_start()
+        elif model is not None:
+            await client.set_model(model)
+            log.info("Session %s: the model is now %s", self.session_id, model)
 
     # --- watchdog ---------------------------------------------------------------
 

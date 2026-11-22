@@ -23,6 +23,7 @@ LOCAL_CONFIG = xdg_folder("XDG_CONFIG_HOME", ".config") / "local.yaml"
 LOG_FILE = xdg_folder("XDG_STATE_HOME", ".local/state") / "logs" / "server.log"
 COMPONENTS = ("api", "claude_session", "watchdog")
 LANGUAGES = ("en", "pl")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")    # the effort levels of Claude Code
 
 # A change of these keys applies only after a restart of the server.
 # The server reads them from StartValues. A change of the other keys applies at once.
@@ -33,6 +34,11 @@ RESTART_PREFIXES = (
     "claude.permission_mode",
     "server.workspace_root",
 )
+
+
+def _models(value: JsonValue) -> None:
+    if not isinstance(value, list) or not value or any(not isinstance(v, str) or not v.strip() for v in value):
+        raise cfg.ConfigError("give a list of model IDs, e.g. [opus, sonnet]")
 
 
 def _languages(value: JsonValue) -> None:
@@ -66,8 +72,9 @@ VALIDATORS: dict[str, cfg.Validator] = {
     "claude.permission_mode": cfg.one_of("default", "acceptEdits", "plan", "bypassPermissions",
                                          "dontAsk", "auto"),
     "claude.voice_mode_prefix": lambda v: None,
-    "claude.model": lambda v: None,
-    "claude.effort": cfg.one_of("low", "medium", "high", "xhigh", "max"),
+    "claude.models": _models,
+    "claude.default_model": _non_empty_string,
+    "claude.default_effort": cfg.one_of(*EFFORTS),
     "claude.silence_restart_s": cfg.number_range(1),
     "language.supported": _languages,
     "language.default": cfg.one_of(*LANGUAGES),
