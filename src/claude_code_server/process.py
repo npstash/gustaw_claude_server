@@ -14,6 +14,7 @@ import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
@@ -35,7 +36,7 @@ from . import logs
 from .config import as_float, as_int, as_list, as_str
 from .jsontypes import JsonObject, JsonValue
 
-from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError, SessionState, SettingName
+from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError, SessionState, SettingName, iso
 from .settings import EFFORTS
 from .hub import SessionEvents
 from .language import Detect, ReplyLanguage
@@ -581,6 +582,20 @@ class SessionProcess:
         if text and self.current is not None:
             self._ctx.hub.status(self.session_id, text)
 
+    def _retry(self, data: JsonObject) -> None:
+        """A retry of Claude Code: ``status`` ``retry``, or ``activity`` without the number or the delay."""
+        text = self._tracker.retry(data.get("attempt"), data.get("max_retries"))
+        attempt, delay = data.get("attempt"), data.get("retry_delay_ms")
+        if text is None or self.current is None:
+            return
+        if isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 1 \
+                or isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0:
+            self._status(text)
+            return
+        # attempt counts the retries of Claude Code: retry 1 is the second try.
+        at = datetime.now(UTC) + timedelta(milliseconds=delay)
+        self._ctx.hub.retry(self.session_id, text, attempt + 1, iso(at))
+
     async def _handle(self, message: Message) -> None:
         if isinstance(message, StreamEvent):
             if self._note_session(message.session_id):
@@ -607,7 +622,7 @@ class SessionProcess:
             elif message.subtype == "commands_changed" and isinstance(data.get("commands"), list):
                 self.commands = names(data["commands"])
             if message.subtype == "api_retry":
-                self._status(self._tracker.retry(data.get("attempt"), data.get("max_retries")))
+                self._retry(data)
                 log.info("Session %s: API retry %s of %s", self.session_id, data.get("attempt"),
                          data.get("max_retries"))
             if new or message.subtype == "init":

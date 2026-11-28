@@ -7,13 +7,15 @@ import logging
 import os
 import signal
 import threading
+import time
 import uuid
 from collections.abc import Coroutine, Iterator
+from datetime import datetime
 from pathlib import Path
 
 import aiohttp
 import pytest
-from claude_agent_sdk import Message
+from claude_agent_sdk import Message, SystemMessage
 
 from claude_code_server import api as api_module
 from claude_code_server import app as app_module
@@ -324,6 +326,38 @@ def test_voice_command_gives_status_and_reply(tmp_path: Path) -> None:
     assert client.options.permission_mode == "auto" and client.options.cwd == str(root / "x")
     assert client.options.disallowed_tools == ["AskUserQuestion"]
     assert client.options.env["CLAUDE_CODE_OAUTH_TOKEN"] == "oauth-token"
+
+
+def test_api_retries_give_retry_status(tmp_path: Path) -> None:
+    behaviour = Behaviour()
+
+    def answer(client: FakeClient, prompt: str) -> list[Message]:
+        sid = client.session_id
+        retry: JsonObject = {"type": "system", "subtype": "api_retry", "attempt": 1, "max_retries": 10,
+                             "retry_delay_ms": 2000, "error_status": 529, "error": "overloaded"}
+        no_delay: JsonObject = {"type": "system", "subtype": "api_retry", "attempt": 2, "max_retries": 10}
+        return [init(sid), SystemMessage("api_retry", retry), SystemMessage("api_retry", no_delay),
+                result(sid, "done")]
+    behaviour.answer = answer
+
+    async def scenario() -> tuple[list[Event], float]:
+        async with Harness(tmp_path, behaviour) as h:
+            sid = await h.create()
+            stream = await h.session_stream(sid)
+            sent = time.time()
+            _, status, _ = await h.command(sid, "fix it")
+            assert status == 202
+            await stream.wait_for(lambda e: e[0] == "reply")
+            return [e for e in stream.events if e[0] == "status"], sent
+
+    statuses, sent = run(scenario())
+    for event in statuses:
+        messages.validate("AgentApiStatusEvent", event[1])
+    first, second = (event[1] for event in statuses)
+    assert (first["kind"], first["attempt"], first["text"]) == ("retry", 2, "the API failed, retry 1 of 10")
+    at = datetime.fromisoformat(str(first["retry_at"])).timestamp()
+    assert sent + 1.5 <= at <= time.time() + 2.5        # now + retry_delay_ms
+    assert (second["kind"], second["text"]) == ("activity", "the API failed, retry 2 of 10")   # no delay: no time
 
 
 def test_text_mode_has_no_prefix_and_language_changes(tmp_path: Path) -> None:

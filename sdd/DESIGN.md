@@ -369,7 +369,7 @@ How the server sees the end of a command:
 | Normal end | `ResultMessage`, subtype `success` | `reply` |
 | Usage limit or spend limit | Error result, e.g. "You've hit your session limit · resets 3:45pm" | `notice` `command_failed` |
 | Authentication failure, low credit, context too long, failed compaction | Error result | `notice` `command_failed` |
-| API errors (5xx, 529, timeouts) | Up to 10 retries with back-off, each a `system` event `api_retry`, then an error result | `status` while it retries, then `notice` `command_failed` |
+| API errors (5xx, 529, timeouts) | Up to 10 retries with back-off, each a `system` event `api_retry`, then an error result | `status` `retry` for each retry: `attempt` is the retry number of Claude Code plus 1 (the next try), `retry_at` is the time plus `retry_delay_ms`. Without a number or a delay, `status` `activity`. Then `notice` `command_failed` |
 | Connection lost during a response | Up to 3 automatic continuations, then an incomplete result | `reply` or `notice` `command_failed` |
 | Interrupt | Result with `terminal_reason` `aborted_streaming` or `aborted_tools` | `notice` `command_dropped` |
 | Process ends | `ProcessError` or `ResultError` | Watchdog (section 7.2) |

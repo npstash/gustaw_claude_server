@@ -143,3 +143,4 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261122-04 Nestor 2b146710f6c7 The tool policy maps to the options tools (allowlist) and disallowed_tools (denylist) of Claude Code
 - 20261122-05 Opus-5.5 2b146710f6c7 A settings change sets the model of an open process with set_model; a new effort ends the process, and the next start resumes the chat
 - 20261122-06 Opus-5.5 2b146710f6c7 GET /models lists claude.models, a configured list; an alias gets the name "Claude" and the alias
+- 20261128-01 Nestor c710598f6bd2 Each API retry of Claude Code gives the status event of the kind retry with the number and the time of the next try
