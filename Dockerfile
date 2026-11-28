@@ -6,7 +6,7 @@
 # Fixes of OS packages: set APT_SNAPSHOT to a newer time in UTC. A new base image: set its digest. Commit, then deploy.
 FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 
-ARG APT_SNAPSHOT=20261124T000000Z
+ARG APT_SNAPSHOT=20261128T000000Z
 
 ARG CLAUDE_SERVER_COMMIT=unknown
 ARG CLAUDE_SERVER_COMMIT_DATE=
@@ -19,7 +19,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/opt/venv/bin:$PATH
 
 # Python, and the tools of Claude Code: its Bash tool runs in this container.
-RUN apt-get update -q --snapshot "$APT_SNAPSHOT" \
+# ca-certificates from the live archive first: apt needs it for the HTTPS snapshot. A failed snapshot stops the build.
+RUN apt-get update -q \
+    && apt-get install -y -q --no-install-recommends ca-certificates \
+    && apt-get update -q --snapshot "$APT_SNAPSHOT" --error-on=any \
     && apt-get upgrade -y -q \
     && apt-get install -y --no-install-recommends python3 python3-venv python3-pip ca-certificates git \
         nodejs npm build-essential curl ripgrep jq ${EXTRA_APT_PACKAGES} \

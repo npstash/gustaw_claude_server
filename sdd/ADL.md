@@ -151,3 +151,4 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261128-06 Nestor 77c2bbe8ee3d prepare.sh copies the grants files of vaultkeeper and hostops into the deploy folder and replaces each ${NAME} with its value in .env
 - 20261128-07 Nestor 77c2bbe8ee3d A local file can add a field to a configuration value that has a validator, e.g. the vault entry of a secret reference
 - 20261128-08 Nestor 77c2bbe8ee3d The server gives the git credential helper the socket of vaultkeeper from its start in CLAUDE_SERVER_VAULTKEEPER
+- 20261128-09 Nestor fa50c0a13348 The image build installs ca-certificates from the live archive first and stops when the apt snapshot cannot be read
