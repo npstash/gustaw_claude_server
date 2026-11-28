@@ -1066,14 +1066,16 @@ def test_claude_env() -> None:
 
 
 def test_git_credential_helper(tmp_path: Path) -> None:
-    conf = settings.load(local_path=None)
+    local = tmp_path / "local.yaml"
+    local.write_text('claude:\n  git_credentials: {entry: "GitHub test 01"}\n', encoding="utf-8")
+    conf = settings.load(local_path=local)
     out = io.StringIO()
     code = answer("get", io.StringIO("protocol=https\nhost=github.com\n\n"), out, conf, lambda c: "ghp_token")
     assert code == 0
     assert out.getvalue() == "username=x-access-token\npassword=ghp_token\n"
     assert answer("store", io.StringIO("protocol=https\n\n"), io.StringIO(), conf) == 0
     log_text = (tmp_path / "server.log").read_text(encoding="utf-8")
-    assert "GitHub npstash/all 01" in log_text and "ghp_token" not in log_text
+    assert "GitHub test 01" in log_text and "ghp_token" not in log_text
 
 
 def test_git_credential_helper_runs_as_a_script() -> None:
@@ -1115,12 +1117,14 @@ def test_git_token_with_a_vault_uses_the_vault_home_of_the_server(tmp_path: Path
         opened.append((system, vault_home))
         return Credential({"token": "ghp_vault"})
 
-    conf = settings.load(local_path=tmp_path / "local.yaml")
+    local = tmp_path / "local.yaml"
+    local.write_text('claude:\n  git_credentials: {entry: "GitHub test 01"}\n', encoding="utf-8")
+    conf = settings.load(local_path=local)
     conf.set("credentials.vault", "vault-claude_server")
     monkeypatch.setattr(secrets_proxy, "load_get_credential", lambda tool: get_credential)
     monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
     assert git_token(conf, {"CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "home")}) == "ghp_vault"
-    assert opened == [("GitHub npstash/all 01", tmp_path / "home")]
+    assert opened == [("GitHub test 01", tmp_path / "home")]
 
 
 def test_committed_configuration_loads() -> None:
@@ -1130,9 +1134,8 @@ def test_committed_configuration_loads() -> None:
     assert conf.get("listen.host") == "127.0.0.1" and conf.get("listen.port") == 38444
     assert conf.get("server.workspace_root") == "~/workspaces" and conf.get("server.session_close_grace_s") == 60
     assert [key for key in keys if key.startswith("credentials.secrets.")] == [
-        "credentials.secrets.claude_code_token.entry", "credentials.secrets.claude_code_token.key",
-        "credentials.secrets.claude_code_token.env"]
-    assert conf.get("credentials.vault") == ""
+        "credentials.secrets.claude_code_token.key", "credentials.secrets.claude_code_token.env"]
+    assert conf.get("credentials.vault") == "" and conf.get("credentials.vaultkeeper") == ""
     assert "listen.cert_file" not in keys and "claude.repo_path" not in keys
     assert settings.applies_at_restart("listen.port") and settings.applies_at_restart("server.workspace_root")
     assert not settings.applies_at_restart("server.reply_replay_s")

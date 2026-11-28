@@ -1,7 +1,9 @@
 # Docker Compose of the Claude server. Portable: this file holds no host value.
 # prepare.sh copies this file into the deploy folder ${HOME}/containers/claude_server/ and writes .env beside it.
-# update.sh builds the image claude_server:latest. The process runs as the user of prepare.sh.
-# HOME is a tmpfs; the folders below it are host folders. A host with a vault adds it with compose.override.yaml.
+# update.sh builds the image claude_server:latest. The process runs as HOST_UID:HOST_GID of .env: the service user
+# of the host (SERVICE_USER of config/service.env beside the override file), else the user of prepare.sh.
+# The rootfs is read-only. HOME and /tmp are tmpfs; the folders below HOME are host folders.
+# A host adds the socket of vaultkeeper or a vault with compose.override.yaml.
 # The server uses the host network. Its port is SERVER_PORT (default 38444). The Agent Broker restarts
 # the container by its name.
 name: claude_server
@@ -15,6 +17,9 @@ services:
     init: true
     stop_grace_period: 20s
     user: "${HOST_UID:?run prepare.sh}:${HOST_GID:?run prepare.sh}"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
     # The secrets without a vault: CLAUDE_SERVER_CLAUDE_CODE_TOKEN and CLAUDE_SERVER_GIT_TOKEN_FILE.
     env_file:
       - path: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw/claude_server/claude_server.env
@@ -23,6 +28,8 @@ services:
       HOME: /home/gustaw/claude_server
     tmpfs:
       - /home/gustaw/claude_server:uid=${HOST_UID},gid=${HOST_GID},mode=0755
+      # Claude Code and the tools of the sessions write temporary files, e.g. /tmp/claude-<uid>.
+      - /tmp:uid=${HOST_UID},gid=${HOST_GID},mode=0755
     volumes:
       # The configuration: local.yaml. Read-write: PUT /config/{key} writes local.yaml.
       - type: bind

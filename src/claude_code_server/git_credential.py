@@ -1,8 +1,9 @@
 """Git credential helper for the working repository.
 
 Git starts this script with the operation as the argument: get, store or erase.
-For get, write the GitHub token that claude.git_credentials names: from the vault if the configuration
-names one, else from the file of CLAUDE_SERVER_GIT_TOKEN_FILE. Log the name of the source. Never log the value.
+For get, write the GitHub token that claude.git_credentials names. If the configuration names a vault, get it
+from vaultkeeper (CLAUDE_SERVER_VAULTKEEPER) or from the vault home (CLAUDE_SERVER_VAULT_HOME). Else read the file
+of CLAUDE_SERVER_GIT_TOKEN_FILE. Log the name of the source. Never log the value.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ if __package__ in (None, ""):
 from claude_code_server import dependencies, logs, secrets_proxy, settings  # noqa: E402
 from claude_code_server.config import ConfigError, ConfigFile, StartValues  # noqa: E402
 from claude_code_server.dependencies import DependencyError  # noqa: E402
-from claude_code_server.session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV  # noqa: E402
+from claude_code_server.session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV, VAULTKEEPER_ENV  # noqa: E402
 
 
 def read_request(stream: Iterable[str]) -> dict[str, str]:
@@ -35,12 +36,20 @@ def read_request(stream: Iterable[str]) -> dict[str, str]:
 
 
 def git_token(conf: ConfigFile | StartValues, environ: Mapping[str, str] = os.environ) -> str:
-    """The GitHub token: from the vault if the configuration names one, else from CLAUDE_SERVER_GIT_TOKEN_FILE."""
+    """The GitHub token: through vaultkeeper or from the vault if the configuration names a vault.
+
+    Without a vault: from CLAUDE_SERVER_GIT_TOKEN_FILE.
+    """
     ref = conf.get("claude.git_credentials")
     vault_name = conf.get("credentials.vault", None)
     credentials: dict[str, object] = {"secrets": {"git": ref}}
     if vault_name:
         credentials["vault"] = vault_name
+        # The socket of vaultkeeper from the start of the server: there is no vault folder in the container.
+        socket_path = environ.get(VAULTKEEPER_ENV)
+        if socket_path:
+            credentials["vaultkeeper"] = socket_path
+            return secrets_proxy.open_secrets(credentials, _no_lookup).get_secret("git")
         # The vault home from the start of the server: credentials.* applies at restart.
         vault_home = environ.get(VAULT_HOME_ENV)
 
@@ -56,7 +65,7 @@ def git_token(conf: ConfigFile | StartValues, environ: Mapping[str, str] = os.en
 
 
 def _no_lookup(name: str) -> Path:
-    raise secrets_proxy.SecretError(f"no lookup of {name} without a vault")
+    raise secrets_proxy.SecretError(f"no lookup of {name} without a vault folder")
 
 
 def answer(operation: str, stdin: Iterable[str] = sys.stdin, stdout: TextIO = sys.stdout,

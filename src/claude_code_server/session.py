@@ -37,6 +37,8 @@ log = logs.get("claude_session")
 watchdog_log = logs.get("watchdog")
 
 VAULT_HOME_ENV = "CLAUDE_SERVER_VAULT_HOME"
+# The socket of vaultkeeper from the start of the server. With it, the git credential helper uses vaultkeeper.
+VAULTKEEPER_ENV = "CLAUDE_SERVER_VAULTKEEPER"
 # The environment variable of the GitHub token of the git credential helper, without a vault.
 # The helper reads only <GIT_TOKEN_ENV>_FILE: the server gives the path of the file, never the token.
 GIT_TOKEN_ENV = "CLAUDE_SERVER_GIT_TOKEN"
@@ -285,8 +287,9 @@ def claude_env(token: str, helper: Path | None, python: str, helper_env: Mapping
 
     GIT_CONFIG_* sets credential.helper without a change to a file. The empty
     first value clears the helpers of the other git configuration files.
-    ``helper_env`` gives the helper the source of the GitHub token: CLAUDE_SERVER_VAULT_HOME, the vault home from
-    the start of the server, or CLAUDE_SERVER_GIT_TOKEN_FILE, the path of the file with the token.
+    ``helper_env`` gives the helper the source of the GitHub token: CLAUDE_SERVER_VAULTKEEPER, the socket of
+    vaultkeeper from the start of the server, CLAUDE_SERVER_VAULT_HOME, the vault home from the start of the server,
+    or CLAUDE_SERVER_GIT_TOKEN_FILE, the path of the file with the token.
     The environment has no HOME and no CLAUDE_CONFIG_DIR: Claude Code uses the session store of the server.
     """
     env = {

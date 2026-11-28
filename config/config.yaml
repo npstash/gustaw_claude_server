@@ -14,7 +14,7 @@ server:
   session_close_grace_s: 60  # SESSION_CLOSE_GRACE: the process of a session with no stream and no command ends after this time
 
 claude:
-  git_credentials: {entry: "GitHub npstash/all 01", key: token, env: CLAUDE_SERVER_GIT_TOKEN}  # without a vault: only CLAUDE_SERVER_GIT_TOKEN_FILE
+  git_credentials: {key: token, env: CLAUDE_SERVER_GIT_TOKEN}  # the vault entry is in local.yaml; without a vault: only CLAUDE_SERVER_GIT_TOKEN_FILE
   permission_mode: auto
   models: [opus, sonnet, haiku]   # the models that a session can use: aliases or full model IDs
   default_model: opus        # DEFAULT_MODEL: the starting value of a client; it does not change a session
@@ -40,7 +40,10 @@ logging:
 
 # Without credentials.vault, each secret comes from its environment variable env, or from the file of <env>_FILE.
 # With credentials.vault (e.g. vault-claude_server in local.yaml), each secret comes from the vault; dependencies.txt finds it.
+# With credentials.vault and credentials.vaultkeeper, each secret comes from the daemon vaultkeeper of the host.
+# A vault needs the vault entry of each secret: local.yaml gives it, e.g. claude_code_token: {entry: "<vault entry>"}.
 credentials:
   vault: ""                          # empty: no vault; or the name of the vault, e.g. vault-claude_server
+  vaultkeeper: ""                    # empty: no vaultkeeper; or its socket, e.g. /run/gustaw/vaultkeeper.sock
   secrets:
-    claude_code_token: {entry: "Claude Code voice_code 01", key: token, env: CLAUDE_SERVER_CLAUDE_CODE_TOKEN}
+    claude_code_token: {key: token, env: CLAUDE_SERVER_CLAUDE_CODE_TOKEN}

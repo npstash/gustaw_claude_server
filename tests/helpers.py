@@ -50,8 +50,9 @@ logging:
     watchdog: INFO
 credentials:
   vault: vault-claude_server
+  vaultkeeper: ""
   secrets:
-    claude_code_token: {{entry: "Claude Code voice_code 01", key: token}}
+    claude_code_token: {{entry: "Claude test 01", key: token}}
 """
 
 Event = tuple[str, JsonObject]        # an event of a stream: (type, body)

@@ -111,7 +111,8 @@ class ConfigFile:
     Without ``local_path``, the default file is the only file, and ``set`` writes it.
     With ``local_path``, ``set`` writes only the local file; the default file is read only.
     ``unknown_keys`` lists the local keys that the default file does not have; they are
-    not used. ``validators`` maps a dotted key to a function that raises ConfigError
+    not used. A local file can add a field to a mapping value that has a validator, e.g. the
+    vault entry of a secret reference. ``validators`` maps a dotted key to a function that raises ConfigError
     for a value that is not permitted.
 
     ``get`` gives a value of any type. ``get_str``, ``get_int``, ``get_float``, ``get_list`` and
@@ -134,9 +135,12 @@ class ConfigFile:
                 try:
                     node, last = self._parent(key)
                 except KeyError:
-                    self.unknown_keys.append(key)
-                    continue
-                if isinstance(node[last], Mapping) and node[last]:
+                    found = self._value_field(key)
+                    if found is None:
+                        self.unknown_keys.append(key)
+                        continue
+                    node, last = found
+                if last in node and isinstance(node[last], Mapping) and node[last]:
                     self.unknown_keys.append(key)
                     continue
                 node[last] = copy.deepcopy(self._local_node(key))
@@ -144,6 +148,24 @@ class ConfigFile:
                 logging.getLogger("claude_server.config").warning(
                     "%s: the key %s is not a configuration key; the value is not used", self.local_path, key)
         self.validate_all()
+
+    def _value_field(self, key: str) -> tuple[CommentedMap, str] | None:
+        """The parent mapping and the name of a new field of a mapping value, or None.
+
+        A mapping value is a mapping with a validator, e.g. a secret reference. A local file can add a
+        field to it, e.g. the vault entry. The validator then checks the merged mapping.
+        """
+        parent, _, last = key.rpartition(".")
+        if parent not in self.validators:
+            return None
+        try:
+            node, name = self._parent(parent)
+        except KeyError:
+            return None
+        value = node[name]
+        if not isinstance(value, CommentedMap):
+            return None
+        return value, last
 
     def _local_node(self, key: str) -> object:
         node: object = self.local

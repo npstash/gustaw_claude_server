@@ -6,7 +6,8 @@
 #   update.sh --dry-run ...        print the steps; run no git command and no Docker command that changes something
 # The script does not switch the branch. It does not pull the dependencies. It never prints a secret.
 # It stops at the first error with a non-zero exit code.
-# The operator values are in config.env of the configuration folder, one KEY=VALUE in each line:
+# The operator values are in config.env of the configuration folder, one KEY=VALUE in each line. With a service
+# user (SERVICE_USER of config/service.env in the folder of the override file), it is the folder of the service user.
 #   EXTRA_APT_PACKAGES         more Ubuntu packages for the image
 #   CLAUDE_SERVER_WORKSPACES   see prepare.sh
 # A variable of the environment replaces the value of config.env.
@@ -18,7 +19,7 @@ BROKER="gustaw_agent_broker"
 SCHEMA="components/client/src/agent_broker_client/messages.schema.json"
 
 main() {
-    local dry=0 up=1 pull=0 project lookup step=0
+    local dry=0 up=1 pull=0 project lookup step=0 override_file=""
     local -a prepare_args=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -26,7 +27,7 @@ main() {
             --no-up) up=0; shift ;;
             --pull) pull=1; shift ;;
             --override) [[ $# -ge 2 ]] || { echo "update: --override needs a file" >&2; return 2; }
-                prepare_args+=("--override" "$(realpath "$2")"); shift 2 ;;
+                override_file="$(realpath "$2")"; prepare_args+=("--override" "$override_file"); shift 2 ;;
             *) echo "usage: update.sh [--dry-run] [--no-up] [--pull] [--override FILE]" >&2; return 2 ;;
         esac
     done
@@ -59,9 +60,17 @@ main() {
     printf 'update: dependency %s: %s\n' "$BROKER" "$broker_dir"
 
     # 4. Build the image from the committed code, not from the work tree.
-    local commit context="$project/.local_assets/build" config_env
+    local commit context="$project/.local_assets/build" config_env service_user="" service_home
     config_env="${XDG_CONFIG_HOME:-${HOME:?HOME is not set}/.config}/gustaw/claude_server/config.env"
-    export EXTRA_APT_PACKAGES="${EXTRA_APT_PACKAGES:-$(config_value EXTRA_APT_PACKAGES "$config_env")}"
+    [[ -z "$override_file" ]] || service_user="$(config_value SERVICE_USER "$(dirname "$override_file")/config/service.env")"
+    if [[ -n "$service_user" ]]; then
+        service_home="$(getent passwd "$service_user" | cut -d: -f6)" || fail "the service user $service_user does not exist"
+        config_env="$service_home/.config/gustaw/claude_server/config.env"
+        export EXTRA_APT_PACKAGES="${EXTRA_APT_PACKAGES:-$( { sudo -n -u "$service_user" cat "$config_env" 2>/dev/null || true; } \
+            | sed -n 's/^EXTRA_APT_PACKAGES=//p' | tail -n 1)}"
+    else
+        export EXTRA_APT_PACKAGES="${EXTRA_APT_PACKAGES:-$(config_value EXTRA_APT_PACKAGES "$config_env")}"
+    fi
     commit="$(git_ rev-parse --short=12 HEAD)"
     note "build the image $SERVICE:$commit from the committed code"
     act rm -rf "$context"

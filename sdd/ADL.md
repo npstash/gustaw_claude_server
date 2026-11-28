@@ -144,3 +144,10 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261122-05 Opus-5.5 2b146710f6c7 A settings change sets the model of an open process with set_model; a new effort ends the process, and the next start resumes the chat
 - 20261122-06 Opus-5.5 2b146710f6c7 GET /models lists claude.models, a configured list; an alias gets the name "Claude" and the alias
 - 20261128-01 Nestor c710598f6bd2 Each API retry of Claude Code gives the status event of the kind retry with the number and the time of the next try
+- 20261128-02 Nestor 77c2bbe8ee3d The project names no vault entry; the local configuration of the host gives the vault entry of each secret
+- 20261128-03 Nestor 77c2bbe8ee3d With credentials.vaultkeeper, the server and the git credential helper of the sessions get their secrets from the daemon vaultkeeper of the host; the container has no vault and no vault tool
+- 20261128-04 Nestor 77c2bbe8ee3d The container has a read-only rootfs, a tmpfs /tmp of the process user and no-new-privileges
+- 20261128-05 Nestor 77c2bbe8ee3d With a service user in config/service.env beside the override file, the container runs as the service user with its XDG folders; prepare.sh makes them with sudo -u, and the deploy folder stays in the home of the user that deploys
+- 20261128-06 Nestor 77c2bbe8ee3d prepare.sh copies the grants files of vaultkeeper and hostops into the deploy folder and replaces each ${NAME} with its value in .env
+- 20261128-07 Nestor 77c2bbe8ee3d A local file can add a field to a configuration value that has a validator, e.g. the vault entry of a secret reference
+- 20261128-08 Nestor 77c2bbe8ee3d The server gives the git credential helper the socket of vaultkeeper from its start in CLAUDE_SERVER_VAULTKEEPER

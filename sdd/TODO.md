@@ -9,7 +9,8 @@ Each item is open. When an item is done, remove it and record the decisions in [
 ## Vault `vault-claude_server`
 
 - Enrolled clones: `auto-razer18-nestor-personal_worksp-20261117`, `auto-nuc15-nestor-vaultclaude_serve-20261118`.
-- Copied systems: `Claude Code voice_code 01` and `GitHub npstash/all 01` from `vault-voice_code`. voice_code deletes it in `vault-voice_code` after the server runs on nuc15 with this vault.
+- Copied systems: the Claude token and the GitHub token from `vault-voice_code`. voice_code deletes them in `vault-voice_code` after the server runs on nuc15 with this vault.
+- After the server runs on the target host with vaultkeeper: unenrol the clone `auto-nuc15-nestor-vaultclaude_serve-20261118` from the vault, and delete its key file (flow 7.6 of the design of gustaw_vaultkeeper).
 
 ## Short replies are spoken twice
 

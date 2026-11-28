@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from . import config as cfg
-from .jsontypes import JsonValue
+from .jsontypes import JsonObject, JsonValue
 
 PROJECT = Path(__file__).resolve().parents[2]
 CONFIG_FILE = PROJECT / "config" / "config.yaml"
@@ -57,6 +57,11 @@ def _non_empty_string(value: JsonValue) -> None:
         raise cfg.ConfigError("give a non-empty text")
 
 
+def _socket_path(value: JsonValue) -> None:
+    if not isinstance(value, str) or (value and not value.startswith("/")):
+        raise cfg.ConfigError("give an absolute socket path, or an empty text for no vaultkeeper")
+
+
 def _port(value: JsonValue) -> None:
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 65535:
         raise cfg.ConfigError("give an integer from 0 to 65535")
@@ -84,9 +89,21 @@ VALIDATORS: dict[str, cfg.Validator] = {
     "watchdog.claude_max_restarts": cfg.number_range(1),
     **{f"logging.levels.{c}": cfg.log_level for c in COMPONENTS},
     "credentials.vault": lambda v: None,
+    "credentials.vaultkeeper": _socket_path,
     **{f"credentials.secrets.{n}": cfg.secret_ref
        for n in ("claude_code_token",)},
 }
+
+
+def credentials(conf: cfg.ConfigFile | cfg.StartValues) -> JsonObject:
+    """The ``credentials`` section for ``secrets_proxy.open_secrets``.
+
+    An empty ``vaultkeeper`` means no vaultkeeper: the section then has no such key.
+    """
+    section = conf.section("credentials")
+    if section.get("vaultkeeper") == "":
+        del section["vaultkeeper"]
+    return section
 
 
 def load(path: Path = CONFIG_FILE, local_path: Path | None = LOCAL_CONFIG) -> cfg.ConfigFile:

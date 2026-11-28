@@ -26,7 +26,7 @@ from .api import Api
 from .catalogue import Catalogue, ChatStore, ChatStoreError, SdkChatStore
 from .hub import AgentEvents, EventHub
 from .language import Detect, lingua_detector
-from .session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV, AgentClient, Sessions, claude_env
+from .session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV, VAULTKEEPER_ENV, AgentClient, Sessions, claude_env
 
 log = logs.get("api")
 HELPER = Path(__file__).resolve().parent / "git_credential.py"
@@ -137,9 +137,15 @@ class Server:
         self.port: int | None = None
 
     def _find_helper_env(self) -> dict[str, str]:
-        """The source of the GitHub token for the git credential helper: the vault home, or the path of the token file."""
+        """The source of the GitHub token for the git credential helper.
+
+        With a vault: the socket of vaultkeeper, else the vault home. Without a vault: the path of the token file.
+        """
         vault_name = self.values.get("credentials.vault", None)
         if vault_name:
+            socket_path = self.values.get("credentials.vaultkeeper", None)
+            if socket_path:
+                return {VAULTKEEPER_ENV: cfg.as_str("credentials.vaultkeeper", socket_path)}
             return {VAULT_HOME_ENV: str(dependencies.find(cfg.as_str("credentials.vault", vault_name), settings.PROJECT))}
         file = os.environ.get(GIT_TOKEN_FILE_ENV)
         return {GIT_TOKEN_FILE_ENV: file} if file else {}
@@ -208,6 +214,12 @@ class Server:
             logs.remove_handler(forward)
 
 
+def open_server_secrets(conf: cfg.ConfigFile) -> secrets_proxy.Secrets:
+    """The secrets of the server: from vaultkeeper, from the vault or from the environment (``credentials``)."""
+    return secrets_proxy.open_secrets(
+        settings.credentials(conf), lambda name: dependencies.find(name, settings.PROJECT))
+
+
 async def serve(server: Server) -> int:
     """Run the server until SIGTERM or SIGINT. Both give exit code 0 (a stop of the container)."""
     loop = asyncio.get_running_loop()
@@ -232,8 +244,7 @@ def main() -> int:
         log.error("The schema of the Agent Broker does not load: %s. Run setup.sh to check out the Agent Broker.", exc)
         return 1
     try:
-        secrets = secrets_proxy.open_secrets(
-            conf.section("credentials"), lambda name: dependencies.find(name, settings.PROJECT))
+        secrets = open_server_secrets(conf)
         # HOME is the home folder of Claude Code. compose.yaml mounts its session store there.
         store = SdkChatStore(Path.home())
     except (secrets_proxy.SecretError, OSError, ChatStoreError) as exc:

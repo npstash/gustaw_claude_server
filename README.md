@@ -7,8 +7,11 @@ For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in [sdd/TOD
 ## Run
 
 - Deploy on a host: `update.sh`. It pulls the current branch, builds the image from the committed code, runs `prepare.sh` and runs `docker compose up -d` in `${HOME}/containers/claude_server/`.
-  `--dry-run` prints the steps. `--no-up` stops before `docker compose up -d`. `--override FILE` adds the mounts of the host, e.g. a vault.
-- `prepare.sh` makes the host folders, copies `compose.yaml` into the deploy folder and writes `.env` beside it. Run it as the user of the service.
+  `--dry-run` prints the steps. `--no-up` stops before `docker compose up -d`. `--override FILE` adds the mounts of the host, e.g. the socket of vaultkeeper.
+- `prepare.sh` makes the host folders, copies `compose.yaml` into the deploy folder and writes `.env` beside it. Run it as the user that deploys, not as root.
+  - Service user: `SERVICE_USER` of `config/service.env` in the folder of the override file. The container then runs as the service user, and the host folders are the XDG folders of the service user. `prepare.sh` makes them with `sudo -u`. The deploy folder stays in the home of the user that deploys.
+  - Grants files: `prepare.sh` copies `hostops-grants.yaml` and `vaultkeeper-grants.yaml` of the project, and each `.override.yaml` of the folder of the override file, into the deploy folder. It replaces each `${NAME}` with its value in `.env`. The project has no grants file of its own: the vault entries are host values.
+- The container has a read-only rootfs and `no-new-privileges`. `HOME` and `/tmp` are tmpfs.
 - The container has the restart policy `unless-stopped`. The Agent Broker restarts it by its name `claude_code_server`.
 - Tests: `run.sh test`. It runs the tests in a venv. The tests use a fake SDK client, a fake session store and fake secrets. They need the clone of the Agent Broker for the message schema. If it is missing, run `setup.sh` of the workspace.
 
@@ -38,9 +41,25 @@ CLAUDE_SERVER_CLAUDE_CODE_TOKEN=<token of claude setup-token>
 CLAUDE_SERVER_GIT_TOKEN_FILE=<file with the GitHub token, inside a mounted folder>
 ```
 
-With a vault, set `credentials.vault` in `local.yaml`, e.g. `vault-claude_server`. Then the server reads the entries of
-the configuration from the vault: `Claude Code voice_code 01` and the entry that `claude.git_credentials` names.
-Mount the vault and the vault tool with `update.sh --override FILE` ([DESIGN.md](sdd/DESIGN.md), section 8.4).
+With a vault, set `credentials.vault` in `local.yaml`, e.g. `vault-claude_server`. Give the vault entry of each secret in
+`local.yaml` too. The project names no vault entry:
+
+```yaml
+claude:
+  git_credentials: {entry: "<vault entry of the GitHub token>"}
+credentials:
+  vault: vault-claude_server
+  vaultkeeper: /run/gustaw/vaultkeeper.sock
+  secrets:
+    claude_code_token: {entry: "<vault entry of the Claude token>"}
+```
+
+- With `credentials.vaultkeeper`, the server and the git credential helper get each secret from the daemon vaultkeeper
+  of the host. Mount `/run/gustaw` read-only with `update.sh --override FILE`. Grant each vault entry in
+  `vaultkeeper-grants.override.yaml` beside the override file. The container has no vault and no vault tool.
+- Without `credentials.vaultkeeper`, mount the vault and the vault tool with `update.sh --override FILE`.
+
+See [DESIGN.md](sdd/DESIGN.md), section 8.4.
 
 ## Files
 
