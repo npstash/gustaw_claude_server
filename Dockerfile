@@ -24,12 +24,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 # Python, and the tools of Claude Code: its Bash tool runs in this container.
 # ca-certificates from the live archive first: apt needs it for the HTTPS snapshot. A failed snapshot stops the build.
+# /usr/bin/pebble of the base image is not used: the removal removes its findings.
 RUN apt-get update -q \
     && apt-get install -y -q --no-install-recommends ca-certificates \
     && apt-get update -q --snapshot "$APT_SNAPSHOT" --error-on=any \
     && apt-get upgrade -y -q \
     && apt-get install -y --no-install-recommends python3 python3-venv python3-pip ca-certificates git \
         nodejs npm build-essential curl ripgrep jq ${EXTRA_APT_PACKAGES} \
+    && rm -f /usr/bin/pebble \
     && rm -rf /var/lib/apt/lists/*
 
 # The pinned packages first: Docker reuses this layer while requirements.txt does not change.
