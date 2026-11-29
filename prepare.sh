@@ -11,18 +11,18 @@
 # of FILE. The script replaces each ${NAME} with its value in .env and writes them into the deploy folder, mode 644.
 # The script changes no host folder or file that exists. It replaces the files of the deploy folder.
 # The operator values are in config.env of the configuration folder, one KEY=VALUE in each line:
-#   CLAUDE_SERVER_WORKSPACES   the absolute host folder of the workspaces (default: workspaces/ of the data folder)
+#   GUSTAW_CLAUDE_SERVER_WORKSPACES   the absolute host folder of the workspaces (default: workspaces/ of the data folder)
 # A variable of the environment replaces the value of config.env.
 set -euo pipefail
 
-SERVICE="claude_server"
-APP_FOLDER="gustaw/claude_server"
+SERVICE="gustaw_claude_server"
+APP_FOLDER="gustaw_claude_server"
 VAULT="vault-claude_server"
 MAYA="maya-agent-kit"
 # The daemons of the host that read a grants file of the deploy folder.
 DAEMONS="hostops vaultkeeper"
 PROJECT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOOKUP="$PROJECT/src/claude_code_server/dependencies.py"
+LOOKUP="$PROJECT/src/gustaw_claude_server/dependencies.py"
 
 fail() { echo "prepare: $*" >&2; exit 1; }
 
@@ -73,12 +73,12 @@ read_owner() { if [[ -n "$SERVICE_USER" ]]; then sudo -n -u "$SERVICE_USER" "$@"
 
 DATA_DIR="$HOST_DATA_HOME/$APP_FOLDER"
 CONFIG_ENV="$HOST_CONFIG_HOME/$APP_FOLDER/config.env"
-if [[ -z "${CLAUDE_SERVER_WORKSPACES:-}" ]] && read_owner test -f "$CONFIG_ENV"; then
-    CLAUDE_SERVER_WORKSPACES="$(read_owner cat "$CONFIG_ENV" | sed -n 's/^CLAUDE_SERVER_WORKSPACES=//p' | tail -n 1)"
+if [[ -z "${GUSTAW_CLAUDE_SERVER_WORKSPACES:-}" ]] && read_owner test -f "$CONFIG_ENV"; then
+    GUSTAW_CLAUDE_SERVER_WORKSPACES="$(read_owner cat "$CONFIG_ENV" | sed -n 's/^GUSTAW_CLAUDE_SERVER_WORKSPACES=//p' | tail -n 1)"
 fi
-CLAUDE_SERVER_WORKSPACES="${CLAUDE_SERVER_WORKSPACES:-$DATA_DIR/workspaces}"
-[[ "$CLAUDE_SERVER_WORKSPACES" == /* ]] || fail "CLAUDE_SERVER_WORKSPACES must be an absolute path"
-VARS="HOST_UID HOST_GID HOST_CONFIG_HOME HOST_DATA_HOME HOST_STATE_HOME CLAUDE_SERVER_WORKSPACES"
+GUSTAW_CLAUDE_SERVER_WORKSPACES="${GUSTAW_CLAUDE_SERVER_WORKSPACES:-$DATA_DIR/workspaces}"
+[[ "$GUSTAW_CLAUDE_SERVER_WORKSPACES" == /* ]] || fail "GUSTAW_CLAUDE_SERVER_WORKSPACES must be an absolute path"
+VARS="HOST_UID HOST_GID HOST_CONFIG_HOME HOST_DATA_HOME HOST_STATE_HOME GUSTAW_CLAUDE_SERVER_WORKSPACES"
 
 if [[ -n "$override" ]]; then
     VAULT_DIR="$(python3 "$LOOKUP" "$VAULT" "$PROJECT")" || fail "the vault $VAULT is not found"
@@ -90,7 +90,7 @@ as_owner mkdir -p \
     "$HOST_CONFIG_HOME/$APP_FOLDER" \
     "$DATA_DIR/claude" \
     "$HOST_STATE_HOME/$APP_FOLDER" \
-    "$CLAUDE_SERVER_WORKSPACES"
+    "$GUSTAW_CLAUDE_SERVER_WORKSPACES"
 act mkdir -p "$DEPLOY_DIR"
 # The configuration file of Claude Code. A bind mount of a missing file fails.
 if ! read_owner test -e "$DATA_DIR/claude.json"; then

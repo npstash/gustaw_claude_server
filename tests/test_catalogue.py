@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from claude_code_server import workspace as workspace_module
-from claude_code_server.catalogue import (
+from gustaw_claude_server import workspace as workspace_module
+from gustaw_claude_server.catalogue import (
     Catalogue,
     ChatInfo,
     ChatNotFoundError,
@@ -28,7 +28,7 @@ from claude_code_server.catalogue import (
     encode_tag,
     projects_folder,
 )
-from claude_code_server.workspace import (
+from gustaw_claude_server.workspace import (
     InvalidWorkspaceError,
     WorkspaceNotFoundError,
     WorkspaceRootError,
@@ -37,7 +37,7 @@ from claude_code_server.workspace import (
     resolve,
     system_root,
 )
-from claude_code_server import messages
+from gustaw_claude_server import messages
 
 from fake_store import T0, FakeChatStore
 
@@ -144,7 +144,7 @@ def test_system_root_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 def test_own_clone_is_the_clone_of_this_file() -> None:
     clone = system_root(Path(workspace_module.__file__).resolve().parent)
-    assert clone is not None and (clone / "src" / "claude_code_server").is_dir()
+    assert clone is not None and (clone / "src" / "gustaw_claude_server").is_dir()
 
 
 # ---------------------------------------------------------------------------

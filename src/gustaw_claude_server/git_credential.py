@@ -2,8 +2,8 @@
 
 Git starts this script with the operation as the argument: get, store or erase.
 For get, write the GitHub token that claude.git_credentials names. If the configuration names a vault, get it
-from vaultkeeper (CLAUDE_SERVER_VAULTKEEPER) or from the vault home (CLAUDE_SERVER_VAULT_HOME). Else read the file
-of CLAUDE_SERVER_GIT_TOKEN_FILE. Log the name of the source. Never log the value.
+from vaultkeeper (GUSTAW_CLAUDE_SERVER_VAULTKEEPER) or from the vault home (GUSTAW_CLAUDE_SERVER_VAULT_HOME). Else read the file
+of GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE. Log the name of the source. Never log the value.
 """
 from __future__ import annotations
 
@@ -18,10 +18,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # Absolute imports: git starts this file as a script, without a parent package.
-from claude_code_server import dependencies, logs, secrets_proxy, settings  # noqa: E402
-from claude_code_server.config import ConfigError, ConfigFile, StartValues  # noqa: E402
-from claude_code_server.dependencies import DependencyError  # noqa: E402
-from claude_code_server.session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV, VAULTKEEPER_ENV  # noqa: E402
+from gustaw_claude_server import dependencies, logs, secrets_proxy, settings  # noqa: E402
+from gustaw_claude_server.config import ConfigError, ConfigFile, StartValues  # noqa: E402
+from gustaw_claude_server.dependencies import DependencyError  # noqa: E402
+from gustaw_claude_server.session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV, VAULTKEEPER_ENV  # noqa: E402
 
 
 def read_request(stream: Iterable[str]) -> dict[str, str]:
@@ -38,7 +38,7 @@ def read_request(stream: Iterable[str]) -> dict[str, str]:
 def git_token(conf: ConfigFile | StartValues, environ: Mapping[str, str] = os.environ) -> str:
     """The GitHub token: through vaultkeeper or from the vault if the configuration names a vault.
 
-    Without a vault: from CLAUDE_SERVER_GIT_TOKEN_FILE.
+    Without a vault: from GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE.
     """
     ref = conf.get("claude.git_credentials")
     vault_name = conf.get("credentials.vault", None)

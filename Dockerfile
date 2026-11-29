@@ -1,6 +1,6 @@
 # Image of the Claude server.
 # The build context is .local_assets/build/ of the project. update.sh fills it with git archive of this project
-# into opt/gustaw/claude_server/, and the schema file of the Agent Broker into opt/gustaw/gustaw_agent_broker/.
+# into opt/gustaw_claude_server/, and the schema file of the Agent Broker into opt/gustaw_agent_broker/.
 # A host mounts the socket folder of vaultkeeper, or the vault and the vault tool beside the code (compose.override.yaml).
 # The digest pins the base image, and APT_SNAPSHOT pins the apt packages to a snapshot of the Ubuntu archive.
 # Fixes of OS packages: set APT_SNAPSHOT to a newer time in UTC. A new base image: set its digest in BASE_IMAGE.
@@ -12,9 +12,9 @@ LABEL gustaw.base.image=${BASE_IMAGE}
 
 ARG APT_SNAPSHOT=20261128T000000Z
 
-ARG CLAUDE_SERVER_COMMIT=unknown
-ARG CLAUDE_SERVER_COMMIT_DATE=
-ARG CLAUDE_SERVER_COMMIT_SUBJECT=
+ARG GUSTAW_CLAUDE_SERVER_COMMIT=unknown
+ARG GUSTAW_CLAUDE_SERVER_COMMIT_DATE=
+ARG GUSTAW_CLAUDE_SERVER_COMMIT_SUBJECT=
 ARG EXTRA_APT_PACKAGES=""
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
@@ -35,16 +35,16 @@ RUN apt-get update -q \
     && rm -rf /var/lib/apt/lists/*
 
 # The pinned packages first: Docker reuses this layer while requirements.txt does not change.
-COPY opt/gustaw/claude_server/requirements.txt /tmp/requirements.txt
+COPY opt/gustaw_claude_server/requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/venv \
     && grep -v '^-e ' /tmp/requirements.txt > /tmp/pins.txt \
     && pip install -r /tmp/pins.txt
 
 COPY opt /opt
-WORKDIR /opt/gustaw/claude_server
+WORKDIR /opt/gustaw_claude_server
 RUN pip install -r requirements.txt -r requirements-dev.txt
 
-ENV CLAUDE_SERVER_COMMIT=${CLAUDE_SERVER_COMMIT}
-ENV CLAUDE_SERVER_COMMIT_DATE="${CLAUDE_SERVER_COMMIT_DATE}" \
-    CLAUDE_SERVER_COMMIT_SUBJECT="${CLAUDE_SERVER_COMMIT_SUBJECT}"
-ENTRYPOINT ["python", "-m", "claude_code_server"]
+ENV GUSTAW_CLAUDE_SERVER_COMMIT=${GUSTAW_CLAUDE_SERVER_COMMIT}
+ENV GUSTAW_CLAUDE_SERVER_COMMIT_DATE="${GUSTAW_CLAUDE_SERVER_COMMIT_DATE}" \
+    GUSTAW_CLAUDE_SERVER_COMMIT_SUBJECT="${GUSTAW_CLAUDE_SERVER_COMMIT_SUBJECT}"
+ENTRYPOINT ["python", "-m", "gustaw_claude_server"]

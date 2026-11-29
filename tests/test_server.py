@@ -17,20 +17,20 @@ import aiohttp
 import pytest
 from claude_agent_sdk import Message, SystemMessage
 
-from claude_code_server import api as api_module
-from claude_code_server import app as app_module
-from claude_code_server import settings
-from claude_code_server import workspace as workspace_module
-from claude_code_server.app import LogForwardHandler, serve
-from claude_code_server.catalogue import ChatInfo, ChatStoreError, Tag, decode_tag
-from claude_code_server.git_credential import answer
-from claude_code_server.language import ReplyLanguage
-from claude_code_server.session import claude_env, looks_like_auth_failure
-from claude_code_server.status import StatusTracker, approval_line, describe_tool
+from gustaw_claude_server import api as api_module
+from gustaw_claude_server import app as app_module
+from gustaw_claude_server import settings
+from gustaw_claude_server import workspace as workspace_module
+from gustaw_claude_server.app import LogForwardHandler, serve
+from gustaw_claude_server.catalogue import ChatInfo, ChatStoreError, Tag, decode_tag
+from gustaw_claude_server.git_credential import answer
+from gustaw_claude_server.language import ReplyLanguage
+from gustaw_claude_server.session import claude_env, looks_like_auth_failure
+from gustaw_claude_server.status import StatusTracker, approval_line, describe_tool
 from fake_store import FakeChatStore
 from helpers import Behaviour, Event, FakeClient, Harness, Reply, answer_with, field, init, result
-from claude_code_server import logs, messages
-from claude_code_server.jsontypes import JsonObject, JsonValue
+from gustaw_claude_server import logs, messages
+from gustaw_claude_server.jsontypes import JsonObject, JsonValue
 
 
 def run[T](coro: Coroutine[object, object, T]) -> T:
@@ -1042,7 +1042,7 @@ def test_reply_language_threshold() -> None:
 
 
 def test_real_language_detector() -> None:
-    from claude_code_server.language import lingua_detector
+    from gustaw_claude_server.language import lingua_detector
     detect = lingua_detector(["en", "pl"])
     english = detect("The tests pass and the change is pushed to the branch.")
     polish = detect("Testy przechodzą, a zmiana jest wysłana na gałąź.")
@@ -1060,9 +1060,9 @@ def test_claude_env() -> None:
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
     assert env["GIT_CONFIG_COUNT"] == "2" and env["GIT_CONFIG_VALUE_0"] == ""
     assert env["GIT_CONFIG_VALUE_1"].startswith('!"/usr/bin/python3" "')
-    assert "CLAUDE_SERVER_VAULT_HOME" not in env and "CLAUDE_SERVER_GIT_TOKEN_FILE" not in env
-    env = claude_env("tok", Path("/h.py"), "py", {"CLAUDE_SERVER_VAULT_HOME": "/vault"})
-    assert env["CLAUDE_SERVER_VAULT_HOME"] == "/vault"
+    assert "GUSTAW_CLAUDE_SERVER_VAULT_HOME" not in env and "GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE" not in env
+    env = claude_env("tok", Path("/h.py"), "py", {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": "/vault"})
+    assert env["GUSTAW_CLAUDE_SERVER_VAULT_HOME"] == "/vault"
 
 
 def test_git_credential_helper(tmp_path: Path) -> None:
@@ -1082,27 +1082,27 @@ def test_git_credential_helper_runs_as_a_script() -> None:
     import subprocess
     import sys
 
-    helper = settings.PROJECT / "src" / "claude_code_server" / "git_credential.py"
+    helper = settings.PROJECT / "src" / "gustaw_claude_server" / "git_credential.py"
     result = subprocess.run([sys.executable, str(helper), "store"], input="protocol=https\nhost=github.com\n\n",
                             capture_output=True, text=True, timeout=60, cwd="/")
     assert result.returncode == 0, result.stderr
 
 
 def test_git_token_without_a_vault_reads_only_the_file(tmp_path: Path) -> None:
-    from claude_code_server.git_credential import git_token
-    from claude_code_server.secrets_proxy import SecretError
+    from gustaw_claude_server.git_credential import git_token
+    from gustaw_claude_server.secrets_proxy import SecretError
 
     conf = settings.load(local_path=None)
     file = tmp_path / "git-token"
     file.write_text("ghp_file\n", encoding="utf-8")
-    assert git_token(conf, {"CLAUDE_SERVER_GIT_TOKEN_FILE": str(file)}) == "ghp_file"
+    assert git_token(conf, {"GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE": str(file)}) == "ghp_file"
     with pytest.raises(SecretError):
-        git_token(conf, {"CLAUDE_SERVER_GIT_TOKEN": "ghp_value"})
+        git_token(conf, {"GUSTAW_CLAUDE_SERVER_GIT_TOKEN": "ghp_value"})
 
 
 def test_git_token_with_a_vault_uses_the_vault_home_of_the_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from claude_code_server import dependencies, secrets_proxy
-    from claude_code_server.git_credential import git_token
+    from gustaw_claude_server import dependencies, secrets_proxy
+    from gustaw_claude_server.git_credential import git_token
 
     class Credential:
         def __init__(self, values: dict[str, str]):
@@ -1123,7 +1123,7 @@ def test_git_token_with_a_vault_uses_the_vault_home_of_the_server(tmp_path: Path
     conf.set("credentials.vault", "vault-claude_server")
     monkeypatch.setattr(secrets_proxy, "load_get_credential", lambda tool: get_credential)
     monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
-    assert git_token(conf, {"CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "home")}) == "ghp_vault"
+    assert git_token(conf, {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "home")}) == "ghp_vault"
     assert opened == [("GitHub test 01", tmp_path / "home")]
 
 
@@ -1143,7 +1143,7 @@ def test_committed_configuration_loads() -> None:
 
 
 def test_slash_parse() -> None:
-    from claude_code_server.slash import Slash, names, parse
+    from gustaw_claude_server.slash import Slash, names, parse
 
     assert parse("/model opus") == Slash("model", "opus")
     assert parse("  /claude model opus ") == Slash("model", "opus")

@@ -10,12 +10,12 @@ from pathlib import Path
 import aiohttp
 from claude_agent_sdk import Message
 
-from claude_code_server import messages, settings
-from claude_code_server.app import Server
-from claude_code_server.hub import Subscriber
-from claude_code_server.language import Detect
+from gustaw_claude_server import messages, settings
+from gustaw_claude_server.app import Server
+from gustaw_claude_server.hub import Subscriber
+from gustaw_claude_server.language import Detect
 from fake_sdk import Behaviour, FakeClient, init, result, text, tool  # noqa: F401 - names of the tests
-from claude_code_server.jsontypes import JsonObject, JsonValue
+from gustaw_claude_server.jsontypes import JsonObject, JsonValue
 from doubles import FakeSecrets, read_events
 from fake_store import FakeChatStore
 
@@ -166,7 +166,7 @@ class Harness:
             self.config.set(key.replace("__", "."), value)
         self.server = Server(self.config, FakeSecrets({"claude_code_token": "oauth-token"}), self.store,
                              client_factory=lambda options: FakeClient(options, self.behaviour),
-                             detector_factory=fake_detector, helper_env=lambda: {"CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "vault-home")})
+                             detector_factory=fake_detector, helper_env=lambda: {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "vault-home")})
         # An agent stream from before the start: it gets the log lines of the start.
         self.start_log: Subscriber = self.server.hub.subscribe_agent()
         self._task: asyncio.Task[int] | None = None

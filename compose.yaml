@@ -1,17 +1,17 @@
 # Docker Compose of the Claude server. Portable: this file holds no host value.
-# prepare.sh copies this file into the deploy folder ${HOME}/containers/claude_server/ and writes .env beside it.
-# update.sh builds the image claude_server:latest. The process runs as HOST_UID:HOST_GID of .env: the service user
+# prepare.sh copies this file into the deploy folder ${HOME}/containers/gustaw_claude_server/ and writes .env beside it.
+# update.sh builds the image gustaw_claude_server:latest. The process runs as HOST_UID:HOST_GID of .env: the service user
 # of the host (SERVICE_USER of config/service.env beside the override file), else the user of prepare.sh.
 # The rootfs is read-only. HOME and /tmp are tmpfs; the folders below HOME are host folders.
 # A host adds the socket of vaultkeeper or a vault with compose.override.yaml.
 # The server uses the host network. Its port is SERVER_PORT (default 38444). The Agent Broker restarts
 # the container by its name.
-name: claude_server
+name: gustaw_claude_server
 
 services:
   server:
-    container_name: claude_code_server
-    image: claude_server:latest
+    container_name: gustaw_claude_server
+    image: gustaw_claude_server:latest
     network_mode: host
     restart: unless-stopped
     init: true
@@ -20,43 +20,43 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
-    # The secrets without a vault: CLAUDE_SERVER_CLAUDE_CODE_TOKEN and CLAUDE_SERVER_GIT_TOKEN_FILE.
+    # The secrets without a vault: GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN and GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE.
     env_file:
-      - path: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw/claude_server/claude_server.env
+      - path: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw_claude_server/gustaw_claude_server.env
         required: false
     environment:
-      HOME: /home/gustaw/claude_server
+      HOME: /home/gustaw_claude_server
     tmpfs:
-      - /home/gustaw/claude_server:uid=${HOST_UID},gid=${HOST_GID},mode=0755
+      - /home/gustaw_claude_server:uid=${HOST_UID},gid=${HOST_GID},mode=0755
       # Claude Code and the tools of the sessions write temporary files, e.g. /tmp/claude-<uid>.
       - /tmp:uid=${HOST_UID},gid=${HOST_GID},mode=0755
     volumes:
       # The configuration: local.yaml. Read-write: PUT /config/{key} writes local.yaml.
       - type: bind
-        source: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw/claude_server
-        target: /home/gustaw/claude_server/.config/gustaw/claude_server
+        source: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw_claude_server
+        target: /home/gustaw_claude_server/.config/gustaw_claude_server
         bind:
           create_host_path: false
       # The session store of Claude Code. Claude Code does not use XDG: its own paths below HOME.
       - type: bind
-        source: ${HOST_DATA_HOME:?run prepare.sh}/gustaw/claude_server/claude
-        target: /home/gustaw/claude_server/.claude
+        source: ${HOST_DATA_HOME:?run prepare.sh}/gustaw_claude_server/claude
+        target: /home/gustaw_claude_server/.claude
         bind:
           create_host_path: false
       - type: bind
-        source: ${HOST_DATA_HOME:?run prepare.sh}/gustaw/claude_server/claude.json
-        target: /home/gustaw/claude_server/.claude.json
+        source: ${HOST_DATA_HOME:?run prepare.sh}/gustaw_claude_server/claude.json
+        target: /home/gustaw_claude_server/.claude.json
         bind:
           create_host_path: false
       # The log of the server.
       - type: bind
-        source: ${HOST_STATE_HOME:?run prepare.sh}/gustaw/claude_server
-        target: /home/gustaw/claude_server/.local/state/gustaw/claude_server
+        source: ${HOST_STATE_HOME:?run prepare.sh}/gustaw_claude_server
+        target: /home/gustaw_claude_server/.local/state/gustaw_claude_server
         bind:
           create_host_path: false
       # The workspaces of the sessions. config.env of the configuration folder gives the host folder.
       - type: bind
-        source: ${CLAUDE_SERVER_WORKSPACES:?run prepare.sh}
-        target: /home/gustaw/claude_server/workspaces
+        source: ${GUSTAW_CLAUDE_SERVER_WORKSPACES:?run prepare.sh}
+        target: /home/gustaw_claude_server/workspaces
         bind:
           create_host_path: false

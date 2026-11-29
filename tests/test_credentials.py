@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from claude_code_server import app as app_module
-from claude_code_server import config as cfg
-from claude_code_server import dependencies, secrets_proxy, settings
-from claude_code_server.app import Server
-from claude_code_server.git_credential import git_token
-from claude_code_server.jsontypes import JsonObject
+from gustaw_claude_server import app as app_module
+from gustaw_claude_server import config as cfg
+from gustaw_claude_server import dependencies, secrets_proxy, settings
+from gustaw_claude_server.app import Server
+from gustaw_claude_server.git_credential import git_token
+from gustaw_claude_server.jsontypes import JsonObject
 from doubles import FakeSecrets
 from fake_store import FakeChatStore
 from helpers import fake_detector
@@ -100,8 +100,8 @@ def test_committed_configuration_has_no_vault_entry() -> None:
     text = settings.CONFIG_FILE.read_text(encoding="utf-8")
     conf = settings.load(local_path=None)
     assert re.search(r'entry:\s*"[^<]', text) is None       # only the placeholder of a comment
-    assert conf.get("credentials.secrets.claude_code_token") == {"key": "token", "env": "CLAUDE_SERVER_CLAUDE_CODE_TOKEN"}
-    assert conf.get("claude.git_credentials") == {"key": "token", "env": "CLAUDE_SERVER_GIT_TOKEN"}
+    assert conf.get("credentials.secrets.claude_code_token") == {"key": "token", "env": "GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN"}
+    assert conf.get("claude.git_credentials") == {"key": "token", "env": "GUSTAW_CLAUDE_SERVER_GIT_TOKEN"}
     assert conf.get("credentials.vaultkeeper") == ""
 
 
@@ -117,9 +117,9 @@ listen:
 """)
     conf = settings.load(local_path=local)
     assert conf.get("credentials.secrets.claude_code_token") == {
-        "key": "token", "env": "CLAUDE_SERVER_CLAUDE_CODE_TOKEN", "entry": "Claude test 01"}
+        "key": "token", "env": "GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN", "entry": "Claude test 01"}
     assert conf.get("claude.git_credentials") == {
-        "key": "token", "env": "CLAUDE_SERVER_GIT_TOKEN", "entry": "GitHub test 01"}
+        "key": "token", "env": "GUSTAW_CLAUDE_SERVER_GIT_TOKEN", "entry": "GitHub test 01"}
     # A new key below a section without a validator stays unknown.
     assert conf.unknown_keys == ["listen.extra"]
 
@@ -166,7 +166,7 @@ def test_server_start_fails_when_vaultkeeper_refuses(tmp_path: Path, vaultkeeper
 
 
 def test_server_without_vault_reads_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CLAUDE_SERVER_CLAUDE_CODE_TOKEN", "oauth-from-env")
+    monkeypatch.setenv("GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN", "oauth-from-env")
     secrets = app_module.open_server_secrets(settings.load(local_path=None))
     assert secrets.get_secret("claude_code_token") == "oauth-from-env"
 
@@ -203,18 +203,18 @@ def helper_env(tmp_path: Path, conf: cfg.ConfigFile) -> dict[str, str]:
 def test_helper_gets_the_socket_of_vaultkeeper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
     env = helper_env(tmp_path, load_with(tmp_path, LOCAL_WITH_VAULTKEEPER))
-    assert env == {"CLAUDE_SERVER_VAULTKEEPER": SOCKET}
+    assert env == {"GUSTAW_CLAUDE_SERVER_VAULTKEEPER": SOCKET}
 
 
 def test_helper_gets_the_vault_home_without_vaultkeeper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
     conf = load_with(tmp_path, LOCAL_WITH_VAULTKEEPER.replace(f"  vaultkeeper: {SOCKET}\n", ""))
-    assert helper_env(tmp_path, conf) == {"CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "found" / "vault-claude_server")}
+    assert helper_env(tmp_path, conf) == {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "found" / "vault-claude_server")}
 
 
 def test_helper_gets_the_token_file_without_a_vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CLAUDE_SERVER_GIT_TOKEN_FILE", "/run/secrets/git-token")
-    assert helper_env(tmp_path, settings.load(local_path=None)) == {"CLAUDE_SERVER_GIT_TOKEN_FILE": "/run/secrets/git-token"}
+    monkeypatch.setenv("GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE", "/run/secrets/git-token")
+    assert helper_env(tmp_path, settings.load(local_path=None)) == {"GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE": "/run/secrets/git-token"}
 
 
 def test_git_token_through_vaultkeeper(tmp_path: Path, vaultkeeper: FakeVaultkeeper,
@@ -224,17 +224,17 @@ def test_git_token_through_vaultkeeper(tmp_path: Path, vaultkeeper: FakeVaultkee
 
     monkeypatch.setattr(dependencies, "find", no_lookup)
     conf = load_with(tmp_path, LOCAL_WITH_VAULTKEEPER)
-    assert git_token(conf, {"CLAUDE_SERVER_VAULTKEEPER": SOCKET}) == "ghp_from_vaultkeeper"
+    assert git_token(conf, {"GUSTAW_CLAUDE_SERVER_VAULTKEEPER": SOCKET}) == "ghp_from_vaultkeeper"
     assert vaultkeeper.requests == [{"op": "get", "vault": "vault-claude_server", "system": "GitHub test 01"}]
 
 
 def test_git_token_through_vaultkeeper_that_refuses(tmp_path: Path, vaultkeeper: FakeVaultkeeper) -> None:
     conf = load_with(tmp_path, LOCAL_WITH_VAULTKEEPER.replace("GitHub test 01", "GitHub other 01"))
     with pytest.raises(secrets_proxy.SecretError, match="not-granted"):
-        git_token(conf, {"CLAUDE_SERVER_VAULTKEEPER": SOCKET})
+        git_token(conf, {"GUSTAW_CLAUDE_SERVER_VAULTKEEPER": SOCKET})
 
 
 def test_git_token_with_a_vault_needs_its_entry(tmp_path: Path, vaultkeeper: FakeVaultkeeper) -> None:
     conf = load_with(tmp_path, "credentials:\n  vault: vault-claude_server\n")
     with pytest.raises(secrets_proxy.SecretError, match="has no 'entry'"):
-        git_token(conf, {"CLAUDE_SERVER_VAULTKEEPER": SOCKET})
+        git_token(conf, {"GUSTAW_CLAUDE_SERVER_VAULTKEEPER": SOCKET})

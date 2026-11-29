@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from claude_code_server import workspace as workspace_module
-from claude_code_server.catalogue import Catalogue, ChatStoreError, decode_tag
+from gustaw_claude_server import workspace as workspace_module
+from gustaw_claude_server.catalogue import Catalogue, ChatStoreError, decode_tag
 
 from fake_store import T0, FakeChatStore
 from test_session import Rig, run, settle

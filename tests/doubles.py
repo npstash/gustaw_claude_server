@@ -6,8 +6,8 @@ import json
 from collections.abc import AsyncIterator, Mapping
 from typing import Protocol
 
-from claude_code_server.jsontypes import JsonValue
-from claude_code_server.secrets_proxy import SecretError, Secrets
+from gustaw_claude_server.jsontypes import JsonValue
+from gustaw_claude_server.secrets_proxy import SecretError, Secrets
 
 
 class FakeSecrets(Secrets):

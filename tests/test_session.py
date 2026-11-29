@@ -10,14 +10,14 @@ from pathlib import Path
 import pytest
 from claude_agent_sdk import Message
 
-from claude_code_server import workspace as workspace_module
-from claude_code_server.catalogue import Catalogue, SessionNotFoundError, Tag, decode_tag, encode_tag
-from claude_code_server.hub import EventHub, Item, Subscriber
-from claude_code_server.process import NOTICE_CRASHED, NOTICE_GAVE_UP, NOTICE_INTERRUPTED, NOTICE_NEW, NOTICE_RESUMED
-from claude_code_server.catalogue import ChatStoreError
-from claude_code_server.session import Busy, SessionManager, Sessions, claude_env
-from claude_code_server import logs, messages
-from claude_code_server.jsontypes import JsonObject, JsonValue
+from gustaw_claude_server import workspace as workspace_module
+from gustaw_claude_server.catalogue import Catalogue, SessionNotFoundError, Tag, decode_tag, encode_tag
+from gustaw_claude_server.hub import EventHub, Item, Subscriber
+from gustaw_claude_server.process import NOTICE_CRASHED, NOTICE_GAVE_UP, NOTICE_INTERRUPTED, NOTICE_NEW, NOTICE_RESUMED
+from gustaw_claude_server.catalogue import ChatStoreError
+from gustaw_claude_server.session import Busy, SessionManager, Sessions, claude_env
+from gustaw_claude_server import logs, messages
+from gustaw_claude_server.jsontypes import JsonObject, JsonValue
 
 from fake_sdk import UNKNOWN_SESSION, Behaviour, FakeClient, init, result
 from fake_store import T0, FakeChatStore
@@ -1072,6 +1072,6 @@ def test_shutdown_ends_each_task(root: Path) -> None:
 
 
 def test_environment_of_claude_code_has_no_home(tmp_path: Path) -> None:
-    env = claude_env("token", tmp_path / "helper.py", "/usr/bin/python3", {"CLAUDE_SERVER_VAULT_HOME": str(tmp_path)})
+    env = claude_env("token", tmp_path / "helper.py", "/usr/bin/python3", {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path)})
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "token"
     assert "HOME" not in env and "CLAUDE_CONFIG_DIR" not in env

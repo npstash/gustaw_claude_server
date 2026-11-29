@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from claude_code_server import dependencies, settings
-from claude_code_server import workspace as workspace_module
+from gustaw_claude_server import dependencies, settings
+from gustaw_claude_server import workspace as workspace_module
 
 from helpers import Harness
 
@@ -26,7 +26,7 @@ def load_contract() -> RunContract:
     src = str(broker / "components" / "client" / "src")
     if src not in sys.path:
         sys.path.insert(0, src)
-    module = importlib.import_module("agent_broker_client.contract")
+    module = importlib.import_module("gustaw_agent_broker_client.contract")
     run_contract: RunContract = getattr(module, "run_contract")
     return run_contract
 

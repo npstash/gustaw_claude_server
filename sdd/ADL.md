@@ -152,3 +152,6 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261128-07 Nestor 77c2bbe8ee3d A local file can add a field to a configuration value that has a validator, e.g. the vault entry of a secret reference
 - 20261128-08 Nestor 77c2bbe8ee3d The server gives the git credential helper the socket of vaultkeeper from its start in CLAUDE_SERVER_VAULTKEEPER
 - 20261128-09 Nestor fa50c0a13348 The image build installs ca-certificates from the live archive first and stops when the apt snapshot cannot be read
+- 20261129-01 Nestor 5da4378ba673 Each name of the project is gustaw_claude_server: the Python package, the image, the container, the Compose project, the deploy folder, the code folder /opt/gustaw_claude_server, HOME /home/gustaw_claude_server and the app folder gustaw_claude_server of each XDG folder
+- 20261129-02 Nestor 5da4378ba673 Each environment variable of the service starts with GUSTAW_CLAUDE_SERVER_
+- 20261129-03 Nestor 5da4378ba673 update.sh removes no image by default; with --purge it removes each image gustaw_claude_server:<commit> of an earlier build, keeps latest and the current commit, and keeps an image that a container uses, with a warning

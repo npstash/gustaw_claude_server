@@ -6,13 +6,13 @@ For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in [sdd/TOD
 
 ## Run
 
-- Deploy on a host: `update.sh`. It pulls the current branch, builds the image from the committed code, runs `prepare.sh` and runs `docker compose up -d` in `${HOME}/containers/claude_server/`.
+- Deploy on a host: `update.sh`. It pulls the current branch, builds the image from the committed code, runs `prepare.sh` and runs `docker compose up -d` in `${HOME}/containers/gustaw_claude_server/`.
   `--dry-run` prints the steps. `--no-up` stops before `docker compose up -d`. `--override FILE` adds the mounts of the host, e.g. the socket of vaultkeeper.
 - `prepare.sh` makes the host folders, copies `compose.yaml` into the deploy folder and writes `.env` beside it. Run it as the user that deploys, not as root.
   - Service user: `SERVICE_USER` of `config/service.env` in the folder of the override file. The container then runs as the service user, and the host folders are the XDG folders of the service user. `prepare.sh` makes them with `sudo -u`. The deploy folder stays in the home of the user that deploys.
   - Grants files: `prepare.sh` copies `hostops-grants.yaml` and `vaultkeeper-grants.yaml` of the project, and each `.override.yaml` of the folder of the override file, into the deploy folder. It replaces each `${NAME}` with its value in `.env`. The project has no grants file of its own: the vault entries are host values.
 - The container has a read-only rootfs and `no-new-privileges`. `HOME` and `/tmp` are tmpfs.
-- The container has the restart policy `unless-stopped`. The Agent Broker restarts it by its name `claude_code_server`.
+- The container has the restart policy `unless-stopped`. The Agent Broker restarts it by its name `gustaw_claude_server`.
 - Tests: `run.sh test`. It runs the tests in a venv. The tests use a fake SDK client, a fake session store and fake secrets. They need the clone of the Agent Broker for the message schema. If it is missing, run `setup.sh` of the workspace.
 
 ## Tests
@@ -28,17 +28,17 @@ For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in [sdd/TOD
 
 ## Configuration
 
-The default values are in `config/config.yaml`. Put the values of the machine into `local.yaml` of the configuration folder `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/` ([DESIGN.md](sdd/DESIGN.md), sections 8.3 and 9.4). A change by hand applies after a restart of the container.
+The default values are in `config/config.yaml`. Put the values of the machine into `local.yaml` of the configuration folder `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw_claude_server/` ([DESIGN.md](sdd/DESIGN.md), sections 8.3 and 9.4). A change by hand applies after a restart of the container.
 
-The workspace of a session is the folder `server.workspace_root` or a folder directly below it. The default is `~/workspaces`. The container mounts a host folder there ([compose.yaml](compose.yaml)). Give the absolute folder as `CLAUDE_SERVER_WORKSPACES` in `config.env` of `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/`. The default is `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/workspaces/`. `prepare.sh` makes it before the container starts. If the root is not usable at the start, the server writes an ERROR. Then each `POST /sessions` gives `404` `workspace_not_found`.
+The workspace of a session is the folder `server.workspace_root` or a folder directly below it. The default is `~/workspaces`. The container mounts a host folder there ([compose.yaml](compose.yaml)). Give the absolute folder as `GUSTAW_CLAUDE_SERVER_WORKSPACES` in `config.env` of `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw_claude_server/`. The default is `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw_claude_server/workspaces/`. `prepare.sh` makes it before the container starts. If the root is not usable at the start, the server writes an ERROR. Then each `POST /sessions` gives `404` `workspace_not_found`.
 
 ## Secrets
 
-Without a vault, give the secrets in `claude_server.env` of the configuration folder, mode 600:
+Without a vault, give the secrets in `gustaw_claude_server.env` of the configuration folder, mode 600:
 
 ```
-CLAUDE_SERVER_CLAUDE_CODE_TOKEN=<token of claude setup-token>
-CLAUDE_SERVER_GIT_TOKEN_FILE=<file with the GitHub token, inside a mounted folder>
+GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN=<token of claude setup-token>
+GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE=<file with the GitHub token, inside a mounted folder>
 ```
 
 With a vault, set `credentials.vault` in `local.yaml`, e.g. `vault-claude_server`. Give the vault entry of each secret in
@@ -65,20 +65,20 @@ See [DESIGN.md](sdd/DESIGN.md), section 8.4.
 
 | File | Contents |
 | --- | --- |
-| `src/claude_code_server/app.py` | The start of the server and the log forwarding. |
-| `src/claude_code_server/api.py` | The agent API and the streams. |
-| `src/claude_code_server/session.py`, `process.py` | The Claude Code process of each session, the command flow and the watchdog. |
-| `src/claude_code_server/catalogue.py`, `workspace.py` | The sessions, their tags in the session store of Claude Code, and the workspace folders. |
-| `src/claude_code_server/hub.py` | The events of each session, the agent stream and the last reply. |
-| `src/claude_code_server/status.py` | The short status texts and the approval log lines. |
-| `src/claude_code_server/language.py` | The language of each reply. |
-| `src/claude_code_server/slash.py` | The parser of the slash commands. |
-| `src/claude_code_server/settings.py` | The configuration: the validators and the keys that apply at restart. |
-| `src/claude_code_server/git_credential.py` | The git credential helper of the workspaces. |
-| `src/claude_code_server/config.py`, `logs.py`, `secrets_proxy.py`, `messages.py`, `sse.py`, `sysinfo.py` | The configuration file, the logs, the secrets, the message schema, the events and the version. |
-| `src/claude_code_server/dependencies.py`, `secrets_proxy.py` | The lookup of the shareable submodules and the source of the secrets: unchanged copies of the reference code of maya-agent-kit. |
+| `src/gustaw_claude_server/app.py` | The start of the server and the log forwarding. |
+| `src/gustaw_claude_server/api.py` | The agent API and the streams. |
+| `src/gustaw_claude_server/session.py`, `process.py` | The Claude Code process of each session, the command flow and the watchdog. |
+| `src/gustaw_claude_server/catalogue.py`, `workspace.py` | The sessions, their tags in the session store of Claude Code, and the workspace folders. |
+| `src/gustaw_claude_server/hub.py` | The events of each session, the agent stream and the last reply. |
+| `src/gustaw_claude_server/status.py` | The short status texts and the approval log lines. |
+| `src/gustaw_claude_server/language.py` | The language of each reply. |
+| `src/gustaw_claude_server/slash.py` | The parser of the slash commands. |
+| `src/gustaw_claude_server/settings.py` | The configuration: the validators and the keys that apply at restart. |
+| `src/gustaw_claude_server/git_credential.py` | The git credential helper of the workspaces. |
+| `src/gustaw_claude_server/config.py`, `logs.py`, `secrets_proxy.py`, `messages.py`, `sse.py`, `sysinfo.py` | The configuration file, the logs, the secrets, the message schema, the events and the version. |
+| `src/gustaw_claude_server/dependencies.py`, `secrets_proxy.py` | The lookup of the shareable submodules and the source of the secrets: unchanged copies of the reference code of maya-agent-kit. |
 | `Dockerfile`, `compose.yaml`, `prepare.sh`, `update.sh` | The image, the container, the deploy folder and the update on the host. |
-| `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw/claude_server/logs/server.log` | The log file. |
-| `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/claude/`, `claude.json` | The session store and the settings of Claude Code. The container mounts them at `~/.claude/` and `~/.claude.json`. |
+| `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw_claude_server/logs/server.log` | The log file. |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw_claude_server/claude/`, `claude.json` | The session store and the settings of Claude Code. The container mounts them at `~/.claude/` and `~/.claude.json`. |
 
 Decisions: [ADL.md](sdd/ADL.md).

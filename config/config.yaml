@@ -1,6 +1,6 @@
 # Default configuration of the Claude server.
 # Do not change this file for one machine. Put the values of the machine into local.yaml of the
-# configuration folder, ${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/: only the keys that differ.
+# configuration folder, ${XDG_CONFIG_HOME:-$HOME/.config}/gustaw_claude_server/: only the keys that differ.
 # The configuration API writes that file.
 # Relative paths start at the folder of the Claude server.
 # A change by hand applies after a restart of the server.
@@ -14,7 +14,7 @@ server:
   session_close_grace_s: 60  # SESSION_CLOSE_GRACE: the process of a session with no stream and no command ends after this time
 
 claude:
-  git_credentials: {key: token, env: CLAUDE_SERVER_GIT_TOKEN}  # the vault entry is in local.yaml; without a vault: only CLAUDE_SERVER_GIT_TOKEN_FILE
+  git_credentials: {key: token, env: GUSTAW_CLAUDE_SERVER_GIT_TOKEN}  # the vault entry is in local.yaml; without a vault: only GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE
   permission_mode: auto
   models: [opus, sonnet, haiku]   # the models that a session can use: aliases or full model IDs
   default_model: opus        # DEFAULT_MODEL: the starting value of a client; it does not change a session
@@ -46,4 +46,4 @@ credentials:
   vault: ""                          # empty: no vault; or the name of the vault, e.g. vault-claude_server
   vaultkeeper: ""                    # empty: no vaultkeeper; or its socket, e.g. /run/gustaw/vaultkeeper.sock
   secrets:
-    claude_code_token: {key: token, env: CLAUDE_SERVER_CLAUDE_CODE_TOKEN}
+    claude_code_token: {key: token, env: GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN}

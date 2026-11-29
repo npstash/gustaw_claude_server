@@ -8,8 +8,8 @@ from collections.abc import Callable, Coroutine
 
 import pytest
 
-from claude_code_server.hub import AgentEvents, EventHub, SessionEvents, StreamSource, Subscriber
-from claude_code_server import messages
+from gustaw_claude_server.hub import AgentEvents, EventHub, SessionEvents, StreamSource, Subscriber
+from gustaw_claude_server import messages
 
 S1 = "11111111-1111-4111-8111-111111111111"
 S2 = "22222222-2222-4222-8222-222222222222"

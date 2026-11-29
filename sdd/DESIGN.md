@@ -91,7 +91,7 @@ flowchart TD
 
 ## 5. Components (C4 level 3)
 
-The project has no components in separate folders. The modules of the package `claude_code_server` are the components.
+The project has no components in separate folders. The modules of the package `gustaw_claude_server` are the components.
 
 ```mermaid
 flowchart TD
@@ -172,7 +172,7 @@ flowchart TD
 | `GET /events` | Agent stream: `notice` with the kind `lifecycle`, and `log`. |
 | `GET /config`, `GET /config/{key}`, `PUT /config/{key}` | The configuration of the server (section 8.3). |
 
-- The Claude server has no operation that restarts it. The Agent Broker restarts its container `claude_code_server` through Docker.
+- The Claude server has no operation that restarts it. The Agent Broker restarts its container `gustaw_claude_server` through Docker.
 - The Claude server makes the session ID of the agent API itself at the creation of a session. It is not a Claude session ID. The exception is a Claude chat with no valid tag (section 5). The session ID does not change during the life of the session. `/clear` or a failed resume gives a new Claude session ID. The server then writes the tag of the new Claude session (section 5). It clears the tag of the old one.
 
 **Behaviour.** The server follows the session states and the failures of the agent API ([DESIGN of the Agent Broker][broker], section 6.1.1). It adds the behaviour below, which the agent API leaves open. Flows 7.2, 7.3 and 7.6 give the details of a crash, a silence restart and a command.
@@ -200,15 +200,15 @@ flowchart TD
 - A change of `claude.default_model` or `claude.default_effort` by `PUT /config/{key}` changes the defaults of `GET /models` and `GET /efforts`, and the effort of a new session that gives none. It does not change a session that has its values in its tag. `claude.models` changes the list of `GET /models` at once.
 - `claude.git_credentials` applies at the next git operation: the helper reads the configuration file each time. It gets the socket of vaultkeeper, the vault home, or the path of the token file, from the start of the server.
 - `language.default` applies to a session at its first process after the start of the server, and at `/clear`.
-- EXTRA_APT_PACKAGES and CLAUDE_SERVER_WORKSPACES come from `config.env` of the configuration folder on the host (section 9.4). A variable of the environment of `update.sh` and `prepare.sh` replaces a value of `config.env`.
+- EXTRA_APT_PACKAGES and GUSTAW_CLAUDE_SERVER_WORKSPACES come from `config.env` of the configuration folder on the host (section 9.4). A variable of the environment of `update.sh` and `prepare.sh` replaces a value of `config.env`.
 
 **Command line.** `run.sh test` runs the tests in a venv. CI uses it.
 
-**Update.** `update.sh` on the host pulls the repository, builds the image, runs `prepare.sh` and runs `docker compose up -d` (section 7.4). `--dry-run` prints the steps. `--no-up` stops before `docker compose up -d`. `--override FILE` adds the mounts of a host, e.g. the socket folder of vaultkeeper (section 9.4).
+**Update.** `update.sh` on the host pulls the repository, builds the image, runs `prepare.sh` and runs `docker compose up -d` (section 7.4). `--dry-run` prints the steps. `--no-up` stops before `docker compose up -d`. `--purge` removes each image `gustaw_claude_server:<commit>` of an earlier build after the build; without it, no image is removed. `--override FILE` adds the mounts of a host, e.g. the socket folder of vaultkeeper (section 9.4).
 
 **Claude Code: Claude Agent SDK.** The `session` component uses one `ClaudeSDKClient` for each open session: connect with the options (working directory of the session, resume, model, effort, permission mode, `can_use_tool`, `tools` (the allowlist of the tool policy), `disallowed_tools` (`AskUserQuestion` and the denylist of the tool policy), environment with the Claude token, partial messages), send a prompt, receive the messages, change the model of an open session with `set_model`, interrupt, read the slash commands with `get_server_info`. The model, the effort and the tool policy come from the tag of the session. Claude Code keeps its sessions in its home folder, in the state folder of the server: a resume works after a new image.
 
-**git_credential: git credential protocol.** Git starts the helper with `get`, `store` or `erase`. For `get`, the helper writes the GitHub token CLAUDE_GIT_CREDENTIALS. If VAULT is set, it gets the token from vaultkeeper (`CLAUDE_SERVER_VAULTKEEPER`, the socket VAULTKEEPER from the start of the server), else from the vault home (`CLAUDE_SERVER_VAULT_HOME`). If VAULT is empty, it reads the file of `CLAUDE_SERVER_GIT_TOKEN_FILE`. The helper does not read a token value from the environment.
+**git_credential: git credential protocol.** Git starts the helper with `get`, `store` or `erase`. For `get`, the helper writes the GitHub token CLAUDE_GIT_CREDENTIALS. If VAULT is set, it gets the token from vaultkeeper (`GUSTAW_CLAUDE_SERVER_VAULTKEEPER`, the socket VAULTKEEPER from the start of the server), else from the vault home (`GUSTAW_CLAUDE_SERVER_VAULT_HOME`). If VAULT is empty, it reads the file of `GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE`. The helper does not read a token value from the environment.
 
 ### 6.2 Component interfaces
 
@@ -411,7 +411,7 @@ Notice kinds that the Claude server sends, as the agent API defines them ([DESIG
 The server has two YAML files:
 
 - The default values: [config/config.yaml](../config/config.yaml), committed, in the image. It is the reference of the keys.
-- The local values: `local.yaml` of the configuration folder `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/`, on the host. It holds only the keys that differ from the defaults. `PUT /config/{key}` writes only this file. The owner can edit it by hand.
+- The local values: `local.yaml` of the configuration folder `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw_claude_server/`, on the host. It holds only the keys that differ from the defaults. `PUT /config/{key}` writes only this file. The owner can edit it by hand.
 
 At start, the local values replace the defaults of the same keys. A local key that the defaults do not have gets a WARNING and is not used. A relative path starts at the folder of the project. The files hold no secrets, only the names of vault entries and environment variables.
 
@@ -437,11 +437,11 @@ The component `secrets_proxy` selects the source of the secrets one time, at the
 
 | Secret | Vault key | Environment variable | Used by |
 | --- | --- | --- | --- |
-| Claude token (from `claude setup-token`) | `token` | `CLAUDE_SERVER_CLAUDE_CODE_TOKEN` | `session`: the login of Claude Code |
-| GitHub token (CLAUDE_GIT_CREDENTIALS) | `token` | only `CLAUDE_SERVER_GIT_TOKEN_FILE` | `git_credential` |
+| Claude token (from `claude setup-token`) | `token` | `GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN` | `session`: the login of Claude Code |
+| GitHub token (CLAUDE_GIT_CREDENTIALS) | `token` | only `GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE` | `git_credential` |
 
 - The project names no vault entry. The local file of the host gives the vault entry of each secret (section 8.3).
-- The Compose file reads the variables from `claude_server.env` of the configuration folder, if the file exists.
+- The Compose file reads the variables from `gustaw_claude_server.env` of the configuration folder, if the file exists.
 - A host with vaultkeeper mounts `/run/gustaw` read-only with `compose.override.yaml` (section 9.4). Its grants file
   `vaultkeeper-grants.override.yaml` grants each vault entry. The container has no vault and no vault tool.
 - A host with a vault and without vaultkeeper mounts the vault and the vault tool with `compose.override.yaml` (section 9.4).
@@ -452,14 +452,14 @@ The component `secrets_proxy` selects the source of the secrets one time, at the
 
 ### 8.5 Local files
 
-The local files are in the XDG folders of the host user, below `gustaw/claude_server/`. They stay when the image,
+The local files are in the XDG folders of the host user, below `gustaw_claude_server/`. They stay when the image,
 the container or the clone changes. The paths below `HOME` in the container are the same as on the host (section 9.4).
 
 | File | Content |
 | --- | --- |
 | Configuration folder: `local.yaml` | The local configuration values (section 8.3) |
 | Configuration folder: `config.env` | The operator values of `prepare.sh` and `update.sh` (section 9.4) |
-| Configuration folder: `claude_server.env` | The secrets without a vault (section 8.4) |
+| Configuration folder: `gustaw_claude_server.env` | The secrets without a vault (section 8.4) |
 | Data folder: `claude/`, `claude.json` | The session store and the settings of Claude Code |
 | State folder: `logs/` | Log files with all levels (LOG_FILE_SIZE (5 MB), LOG_FILE_COUNT (5 files)) |
 | `.local_assets/build/` of the clone | The build context of the last image (section 9.4) |
@@ -472,9 +472,9 @@ The target host: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server
 
 ### 9.2 Processes and network
 
-- Docker Compose defines the container `claude_code_server` with the restart policy `unless-stopped`. Docker starts it again after an end and at boot, unless the owner stopped it.
+- Docker Compose defines the container `gustaw_claude_server` with the restart policy `unless-stopped`. Docker starts it again after an end and at boot, unless the owner stopped it.
 - The image holds the code. `update.sh` on the host pulls, builds, runs `prepare.sh` and runs `docker compose up -d` (section 7.4).
-- The Agent Broker restarts the container by its name `claude_code_server`.
+- The Agent Broker restarts the container by its name `gustaw_claude_server`.
 - The container uses the network of the host. The server listens on `127.0.0.1`, port SERVER_PORT (38444), with no TLS and no authentication. Each process on the machine can call it.
 - The container runs as the service user of the host, if the host names one (section 9.4). Else it runs as the user of `prepare.sh`. `prepare.sh` gives the UID and the GID.
 - The container has a read-only rootfs and `no-new-privileges`. vaultkeeper refuses a caller without them.
@@ -499,30 +499,30 @@ The target host: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server
 
 ### 9.4 Images
 
-- `update.sh` builds the image `claude_server:<commit>` and `claude_server:latest` from the clone of the host. The build context
+- `update.sh` builds the image `gustaw_claude_server:<commit>` and `gustaw_claude_server:latest` from the clone of the host. The build context
   is `.local_assets/build/` of the project. It holds `git archive` of the current commit of the project and the schema
   file of the Agent Broker. Thus the image holds only committed code.
-- The image has this layout: the code in `/opt/gustaw/claude_server/`, the schema in `/opt/gustaw/gustaw_agent_broker/`.
+- The image has this layout: the code in `/opt/gustaw_claude_server/`, the schema in `/opt/gustaw_agent_broker/`.
   A host mounts the vault and the vault tool beside them. The server finds them with `dependencies.txt`, in the clone and in the image.
 - Base image: `ubuntu:26.04`. Python 3.14 of Ubuntu; a venv with the pinned requirements.
 - `BASE_IMAGE` of the `Dockerfile` pins the base image with its digest. The label `gustaw.base.image` of the image holds it.
 - The Compose file is `compose.yaml` in the project folder. It holds no value of a host. `prepare.sh` copies it into
-  the deploy folder `${HOME}/containers/claude_server/` and writes `.env` beside it.
-- `HOME` is a tmpfs: `/home/gustaw/claude_server`. The mounts below it have the same path as on the host.
+  the deploy folder `${HOME}/containers/gustaw_claude_server/` and writes `.env` beside it.
+- `HOME` is a tmpfs: `/home/gustaw_claude_server`. The mounts below it have the same path as on the host.
 - `/tmp` is a tmpfs of the process user: Claude Code and the tools of the sessions write there. The rootfs is read-only.
 
 | Mount (host → container) | Use |
 | --- | --- |
-| `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw/claude_server/` → `~/.config/gustaw/claude_server/` | Configuration, read-write |
-| `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/claude/` → `~/.claude/` | Session store of Claude Code |
-| `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw/claude_server/claude.json` → `~/.claude.json` | Settings of Claude Code |
-| `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw/claude_server/` → `~/.local/state/gustaw/claude_server/` | Log files |
-| CLAUDE_SERVER_WORKSPACES (default: `workspaces/` of the data folder) → WORKSPACE_ROOT (`~/workspaces`) | Workspaces |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/gustaw_claude_server/` → `~/.config/gustaw_claude_server/` | Configuration, read-write |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw_claude_server/claude/` → `~/.claude/` | Session store of Claude Code |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/gustaw_claude_server/claude.json` → `~/.claude.json` | Settings of Claude Code |
+| `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw_claude_server/` → `~/.local/state/gustaw_claude_server/` | Log files |
+| GUSTAW_CLAUDE_SERVER_WORKSPACES (default: `workspaces/` of the data folder) → WORKSPACE_ROOT (`~/workspaces`) | Workspaces |
 | `compose.override.yaml` of a host with vaultkeeper: `/run/gustaw/` → `/run/gustaw/` | Socket of vaultkeeper, read-only |
-| `compose.override.yaml` of a host without vaultkeeper: the folder of VAULT → `/opt/gustaw/vault-claude_server/` | Vault, read-write |
-| `compose.override.yaml` of a host without vaultkeeper: `tools/auth` of maya-agent-kit → `/opt/gustaw/maya/tools/auth/` | Vault tool, read-only |
+| `compose.override.yaml` of a host without vaultkeeper: the folder of VAULT → `/opt/vault-claude_server/` | Vault, read-write |
+| `compose.override.yaml` of a host without vaultkeeper: `tools/auth` of maya-agent-kit → `/opt/maya/tools/auth/` | Vault tool, read-only |
 
-- The host path of the workspaces is CLAUDE_SERVER_WORKSPACES in `config.env` of the configuration folder. It must be absolute.
+- The host path of the workspaces is GUSTAW_CLAUDE_SERVER_WORKSPACES in `config.env` of the configuration folder. It must be absolute.
 - `prepare.sh` makes the host folders and the file `claude.json`. With `--override FILE`, it copies the file as
   `compose.override.yaml`, finds the vault and the vault tool with `dependencies.txt` and writes their folders into `.env`.
 - Service user: `SERVICE_USER` of `config/service.env` in the folder of FILE. The process then runs as the service user,
