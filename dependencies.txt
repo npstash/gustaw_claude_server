@@ -8,11 +8,11 @@
 ./maya
 ./maya-agent-kit
 
-[vault-claude_server]
-../../../vaults/vault-claude_server
-../vaults/vault-claude_server
-../vault-claude_server
-./vault-claude_server
+[vault-gustaw_claude_server]
+../../../vaults/vault-gustaw_claude_server
+../vaults/vault-gustaw_claude_server
+../vault-gustaw_claude_server
+./vault-gustaw_claude_server
 
 [gustaw_agent_broker]
 ../gustaw_agent_broker

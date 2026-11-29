@@ -1120,7 +1120,7 @@ def test_git_token_with_a_vault_uses_the_vault_home_of_the_server(tmp_path: Path
     local = tmp_path / "local.yaml"
     local.write_text('claude:\n  git_credentials: {entry: "GitHub test 01"}\n', encoding="utf-8")
     conf = settings.load(local_path=local)
-    conf.set("credentials.vault", "vault-claude_server")
+    conf.set("credentials.vault", "vault-gustaw_claude_server")
     monkeypatch.setattr(secrets_proxy, "load_get_credential", lambda tool: get_credential)
     monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
     assert git_token(conf, {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "home")}) == "ghp_vault"

@@ -24,7 +24,7 @@ For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in [sdd/TOD
 
 ## Dependencies
 
-`dependencies.txt` gives the folders of maya-agent-kit, the vault `vault-claude_server` and the Agent Broker. The image holds only the schema file of the Agent Broker. The vault is optional.
+`dependencies.txt` gives the folders of maya-agent-kit, the vault `vault-gustaw_claude_server` and the Agent Broker. The image holds only the schema file of the Agent Broker. The vault is optional.
 
 ## Configuration
 
@@ -41,14 +41,14 @@ GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN=<token of claude setup-token>
 GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE=<file with the GitHub token, inside a mounted folder>
 ```
 
-With a vault, set `credentials.vault` in `local.yaml`, e.g. `vault-claude_server`. Give the vault entry of each secret in
+With a vault, set `credentials.vault` in `local.yaml`, e.g. `vault-gustaw_claude_server`. Give the vault entry of each secret in
 `local.yaml` too. The project names no vault entry:
 
 ```yaml
 claude:
   git_credentials: {entry: "<vault entry of the GitHub token>"}
 credentials:
-  vault: vault-claude_server
+  vault: vault-gustaw_claude_server
   vaultkeeper: /run/gustaw/vaultkeeper.sock
   secrets:
     claude_code_token: {entry: "<vault entry of the Claude token>"}

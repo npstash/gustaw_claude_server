@@ -70,8 +70,8 @@ class FakeVaultkeeper:
 def vaultkeeper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeVaultkeeper]:
     monkeypatch.chdir(tmp_path)
     daemon = FakeVaultkeeper(Path(SOCKET_NAME), {
-        ("vault-claude_server", "Claude test 01"): {"token": "oauth-from-vaultkeeper"},
-        ("vault-claude_server", "GitHub test 01"): {"token": "ghp_from_vaultkeeper"},
+        ("vault-gustaw_claude_server", "Claude test 01"): {"token": "oauth-from-vaultkeeper"},
+        ("vault-gustaw_claude_server", "GitHub test 01"): {"token": "ghp_from_vaultkeeper"},
     })
     yield daemon
     daemon.close()
@@ -87,7 +87,7 @@ LOCAL_WITH_VAULTKEEPER = f"""\
 claude:
   git_credentials: {{entry: "GitHub test 01"}}
 credentials:
-  vault: vault-claude_server
+  vault: vault-gustaw_claude_server
   vaultkeeper: {SOCKET}
   secrets:
     claude_code_token: {{entry: "Claude test 01"}}
@@ -156,7 +156,7 @@ def test_server_reads_its_secrets_through_vaultkeeper(tmp_path: Path, vaultkeepe
     monkeypatch.setattr(dependencies, "find", no_lookup)
     secrets = app_module.open_server_secrets(load_with(tmp_path, LOCAL_WITH_VAULTKEEPER))
     assert secrets.get_secret("claude_code_token") == "oauth-from-vaultkeeper"
-    assert vaultkeeper.requests == [{"op": "get", "vault": "vault-claude_server", "system": "Claude test 01"}]
+    assert vaultkeeper.requests == [{"op": "get", "vault": "vault-gustaw_claude_server", "system": "Claude test 01"}]
 
 
 def test_server_start_fails_when_vaultkeeper_refuses(tmp_path: Path, vaultkeeper: FakeVaultkeeper) -> None:
@@ -187,7 +187,7 @@ def test_server_with_a_vault_and_no_vaultkeeper_uses_the_vault_tool(tmp_path: Pa
     conf = load_with(tmp_path, LOCAL_WITH_VAULTKEEPER.replace(f"  vaultkeeper: {SOCKET}\n", ""))
     secrets = app_module.open_server_secrets(conf)
     assert secrets.get_secret("claude_code_token") == "oauth-from-vault"
-    assert opened == [("Claude test 01", tmp_path / "found" / "vault-claude_server")]
+    assert opened == [("Claude test 01", tmp_path / "found" / "vault-gustaw_claude_server")]
 
 
 # --- the source of the git credential helper ----------------------------------------------
@@ -209,7 +209,7 @@ def test_helper_gets_the_socket_of_vaultkeeper(tmp_path: Path, monkeypatch: pyte
 def test_helper_gets_the_vault_home_without_vaultkeeper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
     conf = load_with(tmp_path, LOCAL_WITH_VAULTKEEPER.replace(f"  vaultkeeper: {SOCKET}\n", ""))
-    assert helper_env(tmp_path, conf) == {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "found" / "vault-claude_server")}
+    assert helper_env(tmp_path, conf) == {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "found" / "vault-gustaw_claude_server")}
 
 
 def test_helper_gets_the_token_file_without_a_vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -225,7 +225,7 @@ def test_git_token_through_vaultkeeper(tmp_path: Path, vaultkeeper: FakeVaultkee
     monkeypatch.setattr(dependencies, "find", no_lookup)
     conf = load_with(tmp_path, LOCAL_WITH_VAULTKEEPER)
     assert git_token(conf, {"GUSTAW_CLAUDE_SERVER_VAULTKEEPER": SOCKET}) == "ghp_from_vaultkeeper"
-    assert vaultkeeper.requests == [{"op": "get", "vault": "vault-claude_server", "system": "GitHub test 01"}]
+    assert vaultkeeper.requests == [{"op": "get", "vault": "vault-gustaw_claude_server", "system": "GitHub test 01"}]
 
 
 def test_git_token_through_vaultkeeper_that_refuses(tmp_path: Path, vaultkeeper: FakeVaultkeeper) -> None:
@@ -235,6 +235,6 @@ def test_git_token_through_vaultkeeper_that_refuses(tmp_path: Path, vaultkeeper:
 
 
 def test_git_token_with_a_vault_needs_its_entry(tmp_path: Path, vaultkeeper: FakeVaultkeeper) -> None:
-    conf = load_with(tmp_path, "credentials:\n  vault: vault-claude_server\n")
+    conf = load_with(tmp_path, "credentials:\n  vault: vault-gustaw_claude_server\n")
     with pytest.raises(secrets_proxy.SecretError, match="has no 'entry'"):
         git_token(conf, {"GUSTAW_CLAUDE_SERVER_VAULTKEEPER": SOCKET})

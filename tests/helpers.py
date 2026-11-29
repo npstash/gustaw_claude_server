@@ -49,7 +49,7 @@ logging:
     claude_session: INFO
     watchdog: INFO
 credentials:
-  vault: vault-claude_server
+  vault: vault-gustaw_claude_server
   vaultkeeper: ""
   secrets:
     claude_code_token: {{entry: "Claude test 01", key: token}}

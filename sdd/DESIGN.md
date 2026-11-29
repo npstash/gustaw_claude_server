@@ -34,7 +34,7 @@ flowchart TD
     S["Claude server<br/><i>this system</i>"]
     A["Claude service<br/><i>external system, Anthropic</i>"]
     G["GitHub<br/><i>external system</i>"]
-    V[("vault-claude_server<br/><i>vault</i>")]
+    V[("vault-gustaw_claude_server<br/><i>vault</i>")]
     VK["vaultkeeper<br/><i>external system, project gustaw_vaultkeeper</i>"]
     W[("Workspaces<br/><i>host folder</i>")]
     DK["Docker engine<br/><i>host</i>"]
@@ -56,7 +56,7 @@ flowchart TD
 - **Claude service:** The model behind Claude Code.
 - **GitHub:** The remote of the repositories in the workspaces.
 - **vaultkeeper:** The credential service of the host. It gives the secrets of the vault to the server and to the git credential helper through the socket VAULTKEEPER ([gustaw_vaultkeeper](https://github.com/npstash/gustaw_vaultkeeper)).
-- **Vault:** The secrets: the repository `vault-claude_server` (VAULT). A host without vaultkeeper mounts it. See [maya/tools/auth](https://github.com/npstash/maya-agent-kit/blob/main/tools/auth/README.md).
+- **Vault:** The secrets: the repository `vault-gustaw_claude_server` (VAULT). A host without vaultkeeper mounts it. See [maya/tools/auth](https://github.com/npstash/maya-agent-kit/blob/main/tools/auth/README.md).
 - **Workspaces:** The host folder that holds the workspace folders of the sessions (section 9.4).
 - **Docker engine:** Starts and restarts the container with the restart policy of the Compose file.
 
@@ -519,7 +519,7 @@ The target host: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server
 | `${XDG_STATE_HOME:-$HOME/.local/state}/gustaw_claude_server/` → `~/.local/state/gustaw_claude_server/` | Log files |
 | GUSTAW_CLAUDE_SERVER_WORKSPACES (default: `workspaces/` of the data folder) → WORKSPACE_ROOT (`~/workspaces`) | Workspaces |
 | `compose.override.yaml` of a host with vaultkeeper: `/run/gustaw/` → `/run/gustaw/` | Socket of vaultkeeper, read-only |
-| `compose.override.yaml` of a host without vaultkeeper: the folder of VAULT → `/opt/vault-claude_server/` | Vault, read-write |
+| `compose.override.yaml` of a host without vaultkeeper: the folder of VAULT → `/opt/vault-gustaw_claude_server/` | Vault, read-write |
 | `compose.override.yaml` of a host without vaultkeeper: `tools/auth` of maya-agent-kit → `/opt/maya/tools/auth/` | Vault tool, read-only |
 
 - The host path of the workspaces is GUSTAW_CLAUDE_SERVER_WORKSPACES in `config.env` of the configuration folder. It must be absolute.
@@ -558,7 +558,7 @@ The open issues are in [TODO.md](TODO.md).
 | LOG_FILE_SIZE | 5 | MB | — | Size of a log file before a new file starts |
 | LOG_FILE_COUNT | 5 | files | — | Old log files kept |
 | HEARTBEAT | 60 | s | `watchdog.heartbeat_s` | Interval of the health line |
-| VAULT | empty | — | `credentials.vault` | The name of the vault of the project, e.g. `vault-claude_server`. `dependencies.txt` gives its folder (rule submodule-dependencies of maya-agent-kit). Empty: the secrets come from the environment |
+| VAULT | empty | — | `credentials.vault` | The name of the vault of the project, e.g. `vault-gustaw_claude_server`. `dependencies.txt` gives its folder (rule submodule-dependencies of maya-agent-kit). Empty: the secrets come from the environment |
 | VAULTKEEPER | empty | — | `credentials.vaultkeeper` | The socket of the daemon vaultkeeper, e.g. `/run/gustaw/vaultkeeper.sock`. With VAULT: the secrets come from vaultkeeper. Empty: no vaultkeeper |
 | CLAUDE_MODELS | `opus`, `sonnet`, `haiku` | — | `claude.models` | The models of `GET /models`: aliases or full model IDs of Claude Code |
 | DEFAULT_MODEL | `opus` | — | `claude.default_model` | The default of `GET /models`, and the model of an older session with no model in its tag. DEFAULT_MODEL of the Agent Broker |

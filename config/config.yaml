@@ -39,11 +39,11 @@ logging:
     watchdog: ERROR
 
 # Without credentials.vault, each secret comes from its environment variable env, or from the file of <env>_FILE.
-# With credentials.vault (e.g. vault-claude_server in local.yaml), each secret comes from the vault; dependencies.txt finds it.
+# With credentials.vault (e.g. vault-gustaw_claude_server in local.yaml), each secret comes from the vault; dependencies.txt finds it.
 # With credentials.vault and credentials.vaultkeeper, each secret comes from the daemon vaultkeeper of the host.
 # A vault needs the vault entry of each secret: local.yaml gives it, e.g. claude_code_token: {entry: "<vault entry>"}.
 credentials:
-  vault: ""                          # empty: no vault; or the name of the vault, e.g. vault-claude_server
+  vault: ""                          # empty: no vault; or the name of the vault, e.g. vault-gustaw_claude_server
   vaultkeeper: ""                    # empty: no vaultkeeper; or its socket, e.g. /run/gustaw/vaultkeeper.sock
   secrets:
     claude_code_token: {key: token, env: GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN}

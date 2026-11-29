@@ -6,7 +6,7 @@ Each item is open. When an item is done, remove it and record the decisions in [
 
 - CI fails while the repository of the Agent Broker is private: the tests that need the schema or the provider cannot run.
 
-## Vault `vault-claude_server`
+## Vault `vault-gustaw_claude_server`
 
 - Enrolled clones: `auto-razer18-nestor-personal_worksp-20261117`, `auto-nuc15-nestor-vaultclaude_serve-20261118`.
 - Copied systems: the Claude token and the GitHub token from `vault-voice_code`. voice_code deletes them in `vault-voice_code` after the server runs on nuc15 with this vault.

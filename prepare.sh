@@ -17,7 +17,7 @@ set -euo pipefail
 
 SERVICE="gustaw_claude_server"
 APP_FOLDER="gustaw_claude_server"
-VAULT="vault-claude_server"
+VAULT="vault-gustaw_claude_server"
 MAYA="maya-agent-kit"
 # The daemons of the host that read a grants file of the deploy folder.
 DAEMONS="hostops vaultkeeper"
