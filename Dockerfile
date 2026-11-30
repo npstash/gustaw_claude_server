@@ -12,9 +12,6 @@ LABEL gustaw.base.image=${BASE_IMAGE}
 
 ARG APT_SNAPSHOT=20261128T000000Z
 
-ARG GUSTAW_CLAUDE_SERVER_COMMIT=unknown
-ARG GUSTAW_CLAUDE_SERVER_COMMIT_DATE=
-ARG GUSTAW_CLAUDE_SERVER_COMMIT_SUBJECT=
 ARG EXTRA_APT_PACKAGES=""
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
@@ -25,7 +22,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # Python, and the tools of Claude Code: its Bash tool runs in this container.
 # ca-certificates from the live archive first: apt needs it for the HTTPS snapshot. A failed snapshot stops the build.
 # /usr/bin/pebble of the base image is not used: the removal removes its findings.
-RUN apt-get update -q \
+# The snapshot server can fail to deliver an index file: apt retries each download.
+RUN printf 'Acquire::Retries "10";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\n' > /etc/apt/apt.conf.d/80-retries \
+    && apt-get update -q \
     && apt-get install -y -q --no-install-recommends ca-certificates \
     && apt-get update -q --snapshot "$APT_SNAPSHOT" --error-on=any \
     && apt-get upgrade -y -q \
@@ -44,6 +43,10 @@ COPY opt /opt
 WORKDIR /opt/gustaw_claude_server
 RUN pip install -r requirements.txt -r requirements-dev.txt
 
+# Declared here, not at the top: each RUN after an ARG depends on its value, and a new commit would rebuild each layer.
+ARG GUSTAW_CLAUDE_SERVER_COMMIT=unknown
+ARG GUSTAW_CLAUDE_SERVER_COMMIT_DATE=
+ARG GUSTAW_CLAUDE_SERVER_COMMIT_SUBJECT=
 ENV GUSTAW_CLAUDE_SERVER_COMMIT=${GUSTAW_CLAUDE_SERVER_COMMIT}
 ENV GUSTAW_CLAUDE_SERVER_COMMIT_DATE="${GUSTAW_CLAUDE_SERVER_COMMIT_DATE}" \
     GUSTAW_CLAUDE_SERVER_COMMIT_SUBJECT="${GUSTAW_CLAUDE_SERVER_COMMIT_SUBJECT}"
