@@ -540,7 +540,7 @@ The ADRs are in voice_code, where the server was before the move. The decisions 
 
 ## 11. Open issues
 
-The open issues are in [TODO.md](TODO.md).
+The open issues are in the [GitHub issues](https://github.com/npstash/gustaw_claude_server/issues) of the repository.
 
 ## 12. Default values
 

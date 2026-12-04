@@ -2,7 +2,7 @@
 
 The Claude server: the agent for Claude Code behind the [Agent Broker](https://github.com/npstash/gustaw_agent_broker). It runs one Claude Code process for each open session through the Claude Agent SDK. It gives the agent API of the Agent Broker over HTTP, with no TLS and no authentication. It listens on `127.0.0.1`, port 38444 (`listen.host`, `listen.port`). Only the Agent Broker on the same machine calls it.
 
-For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in [sdd/TODO.md](sdd/TODO.md).
+For the design, see [sdd/DESIGN.md](sdd/DESIGN.md). The open work is in the [GitHub issues](https://github.com/npstash/gustaw_claude_server/issues).
 
 ## Run
 
