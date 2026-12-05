@@ -505,7 +505,7 @@ The target host: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server
 - The image has this layout: the code in `/opt/gustaw_claude_server/`, the schema in `/opt/gustaw_agent_broker/`.
   A host mounts the vault and the vault tool beside them. The server finds them with `dependencies.txt`, in the clone and in the image.
 - Base image: `ubuntu:26.04`. Python 3.14 of Ubuntu; a venv with the pinned requirements.
-- `BASE_IMAGE` of the `Dockerfile` pins the base image with its digest. The label `gustaw.base.image` of the image holds it.
+- The `Dockerfile` names the base image by tag in `BASE_IMAGE`. `update.sh` pulls the tag and builds from its digest. The label `gustaw.base.image` of the image holds the tag with the digest. Each build upgrades the apt packages from the live Ubuntu archive. The image of the last build stays as `gustaw_claude_server:previous` for a rollback.
 - The Compose file is `compose.yaml` in the project folder. It holds no value of a host. `prepare.sh` copies it into
   the deploy folder `${HOME}/containers/gustaw_claude_server/` and writes `.env` beside it.
 - `HOME` is a tmpfs: `/home/gustaw_claude_server`. The mounts below it have the same path as on the host.

@@ -155,3 +155,5 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261129-01 Nestor 5da4378ba673 Each name of the project is gustaw_claude_server: the Python package, the image, the container, the Compose project, the deploy folder, the code folder /opt/gustaw_claude_server, HOME /home/gustaw_claude_server and the app folder gustaw_claude_server of each XDG folder
 - 20261129-02 Nestor 5da4378ba673 Each environment variable of the service starts with GUSTAW_CLAUDE_SERVER_
 - 20261129-03 Nestor 5da4378ba673 update.sh removes no image by default; with --purge it removes each image gustaw_claude_server:<commit> of an earlier build, keeps latest and the current commit, and keeps an image that a container uses, with a warning
+- 20261205-01 Nestor cd0ee9154c93 The base image floats: the Dockerfile names it by tag, update.sh pulls the tag and builds from its digest, and each build upgrades the apt packages from the live archive; this replaces the apt snapshot
+- 20261205-02 Nestor cd0ee9154c93 update.sh keeps the image of the last build as gustaw_claude_server:previous for a rollback; --purge does not remove it
