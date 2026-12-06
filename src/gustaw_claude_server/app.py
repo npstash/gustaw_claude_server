@@ -10,7 +10,7 @@ import os
 import signal
 import sys
 import time
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from aiohttp import web
@@ -18,14 +18,13 @@ from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
 
 from . import config as cfg
 from . import dependencies, logs, messages, secrets_proxy, sysinfo
-from .config import as_str, as_str_list
+from .config import as_str
 from .jsontypes import JsonValue
 
 from . import settings
 from .api import Api
 from .catalogue import Catalogue, ChatStore, ChatStoreError, SdkChatStore
 from .hub import AgentEvents, EventHub
-from .language import Detect, lingua_detector
 from .session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV, VAULTKEEPER_ENV, AgentClient, Sessions, claude_env
 
 log = logs.get("api")
@@ -112,7 +111,6 @@ class Server:
         store: ChatStore,
         *,
         client_factory: Callable[[ClaudeAgentOptions], AgentClient] | None = None,
-        detector_factory: Callable[[Iterable[str]], Detect] = lingua_detector,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         git_folder: Path = settings.PROJECT,
         helper_env: Callable[[], dict[str, str]] | None = None,
@@ -122,7 +120,6 @@ class Server:
         self.secrets = secrets
         self.version = sysinfo.version(git_folder)
         self._helper_env = helper_env if helper_env is not None else self._find_helper_env
-        self._detector_factory = detector_factory
         self.hub = EventHub(lambda: config.get_float("server.reply_replay_s"))
         # The catalogue logs an ERROR if WORKSPACE_ROOT is not usable.
         self.catalogue = Catalogue(store, self.values.get_str("server.workspace_root"), defaults=lambda: (
@@ -130,7 +127,6 @@ class Server:
         factory: Callable[[ClaudeAgentOptions], AgentClient] = client_factory or ClaudeSDKClient
         self.sessions = Sessions(
             hub=self.hub, catalogue=self.catalogue, get=self.values.get, env=self._claude_env,
-            detect=detector_factory(as_str_list("language.supported", config.get("language.supported"))),
             client_factory=factory, sleep=sleep)
         self.api = Api(self)
         self._exit: asyncio.Future[int] | None = None
@@ -164,8 +160,6 @@ class Server:
         value = self.config.set(key, value)
         if key.startswith("logging.levels."):
             logs.set_level(key.rsplit(".", 1)[1], as_str(key, value))
-        elif key == "language.supported":
-            self.sessions.set_detector(self._detector_factory(as_str_list(key, value)))
         return value
 
     async def set_config(self, key: str, value: JsonValue) -> JsonValue:

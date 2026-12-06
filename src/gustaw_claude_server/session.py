@@ -21,7 +21,6 @@ from .jsontypes import JsonValue
 
 from .catalogue import SessionCatalogue, SessionNotFoundError, SessionState
 from .hub import SessionEvents
-from .language import Detect
 from .process import (
     AgentClient,
     Busy,
@@ -77,9 +76,6 @@ class SessionManager(Protocol):
         """End the process, delete the session and end its streams. Give False if it does not exist."""
         ...
 
-    def set_detector(self, detect: Detect) -> None:
-        """Use this language detector for all sessions."""
-        ...
 
     async def silence_check(self) -> None:
         """Run the silence check of all processes until the task is cancelled."""
@@ -111,7 +107,6 @@ class Sessions(SessionManager):
         catalogue: SessionCatalogue,
         get: Callable[[str], JsonValue],
         env: Callable[[], dict[str, str]],
-        detect: Detect,
         client_factory: Callable[[ClaudeAgentOptions], AgentClient] = ClaudeSDKClient,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -119,7 +114,6 @@ class Sessions(SessionManager):
         self._hub = hub
         self._catalogue = catalogue
         self._get = get
-        self._detect = detect
         self._clock = clock
         self._sleep = sleep
         self._tasks: set[asyncio.Task[None]] = set()
@@ -128,15 +122,12 @@ class Sessions(SessionManager):
         self._lock = asyncio.Lock()
         self._closed = False
         self._context = ProcessContext(
-            hub=hub, catalogue=catalogue, get=get, env=env, detect=self._language, client_factory=client_factory,
+            hub=hub, catalogue=catalogue, get=get, env=env, client_factory=client_factory,
             clock=clock, sleep=sleep, spawn=self._spawn)
         hub.set_streams_listener(self._streams_changed)
         catalogue.set_state_source(self.state)
 
     # --- helpers ----------------------------------------------------------------
-
-    def _language(self, text: str) -> tuple[str, float] | None:
-        return self._detect(text)
 
     def _spawn(self, work: Coroutine[object, object, None]) -> asyncio.Task[None]:
         task = asyncio.get_running_loop().create_task(work)
@@ -232,8 +223,6 @@ class Sessions(SessionManager):
         self._hub.forget(session_id)            # this also ends the streams
         return True
 
-    def set_detector(self, detect: Detect) -> None:
-        self._detect = detect
 
     async def silence_check(self) -> None:
         while True:

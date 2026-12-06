@@ -101,7 +101,6 @@ flowchart TD
         SES["session<br/><i>Claude sessions, processes, commands, watchdog</i>"]
         HUB["hub<br/><i>events of each session, last replies, agent stream</i>"]
         ST["status<br/><i>status texts, approval lines</i>"]
-        LANG["language<br/><i>reply language</i>"]
         SL["slash<br/><i>slash command parser</i>"]
         SET["settings<br/><i>configuration</i>"]
         CFG["config"]
@@ -119,7 +118,6 @@ flowchart TD
     API --> SSE
     SES --> HUB
     SES --> ST
-    SES --> LANG
     SES --> SL
     SES -->|Agent SDK| CC
     CC -->|git starts it| GCH
@@ -137,7 +135,6 @@ flowchart TD
 | `jsontypes` | The types of JSON values. |
 | `hub` | Sends the events of a session to each stream of that session. Keeps the last reply of each session for REPLY_REPLAY (600 s) ([DESIGN of the Agent Broker][broker], section 12). Sends the notices and the log events on the agent stream. |
 | `status` | Makes the short status texts from tool use and text blocks. Makes the approval log lines. |
-| `language` | Detects the language of each reply with `lingua-language-detector`. |
 | `slash` | Finds a slash command in a command text. |
 | `settings` | The configuration of the server: validators, keys that apply at restart (section 8.3). |
 | `git_credential` | The git credential helper of the workspaces. Git starts it as a separate process. |
@@ -186,7 +183,6 @@ flowchart TD
 - The server does not list a Claude chat with a `cwd` outside WORKSPACE_ROOT (`~/workspaces`). Its ID gives `404`.
 - WORKSPACE_ROOT (`~/workspaces`) can be invalid at the start. It is invalid if it is missing, inside the clone of the system, or a submodule. Then the server starts and logs an ERROR, which also goes to the agent stream. Each `POST /sessions` gives `404` `workspace_not_found` with the reason. `GET /status` and the configuration routes work.
 - Each session keeps its own model, effort and tool policy in its tag. They come from `POST /sessions`. A process start uses the values of the tag. Only an older session with no model or no effort in its tag uses DEFAULT_MODEL (`opus`) and DEFAULT_EFFORT (`medium`). `/model` and `/effort` in a session change that session only. No default and no other session changes.
-- The reply language of each session stays in memory for the life of the server. A process start and a failed resume do not reset it. A session gets DEFAULT_LANGUAGE (`en`) at its first process after the start of the server. `/clear` resets the language to DEFAULT_LANGUAGE (`en`).
 - The server checks the schema of the Agent Broker before it starts. If the schema is missing, the server logs an ERROR that names `setup.sh` and ends with exit code 1.
 - A session with no process has the state `idle`. The state `stopped` occurs only after the watchdog gives up (more than CLAUDE_MAX_RESTARTS (3) failures in CLAUDE_RESTART_WINDOW (10 min), section 7.2). A new command in `stopped` starts with a fresh failure count.
 - A crash of a process that no stream and no command uses causes no restart and no notice. The session becomes `idle` with no process. The next stream or command resumes it.
@@ -199,7 +195,6 @@ flowchart TD
 - A change from `PUT /config/{key}` applies at once, except for `listen.*`, `credentials.*`, `claude.permission_mode` and `server.workspace_root`. The process keeps the start values of these keys until it restarts.
 - A change of `claude.default_model` or `claude.default_effort` by `PUT /config/{key}` changes the defaults of `GET /models` and `GET /efforts`, and the effort of a new session that gives none. It does not change a session that has its values in its tag. `claude.models` changes the list of `GET /models` at once.
 - `claude.git_credentials` applies at the next git operation: the helper reads the configuration file each time. It gets the socket of vaultkeeper, the vault home, or the path of the token file, from the start of the server.
-- `language.default` applies to a session at its first process after the start of the server, and at `/clear`.
 - EXTRA_APT_PACKAGES and GUSTAW_CLAUDE_SERVER_WORKSPACES come from `config.env` of the configuration folder on the host (section 9.4). A variable of the environment of `update.sh` and `prepare.sh` replaces a value of `config.env`.
 
 **Command line.** `run.sh test` runs the tests in a venv. CI uses it.
@@ -222,7 +217,6 @@ flowchart TD
 | `jsontypes` | The JSON value types | all |
 | `hub` | Subscribe to a session or to the agent stream, publish, state, status, reply, notice, log; last reply of each session | `api`, `session` |
 | `status` | Status text of a tool, a retry or a stream event; approval line | `session` |
-| `language` | Update the reply language from a text; reset to the default | `session` |
 | `slash` | Parse a slash command; names from the SDK command list | `session` |
 | `settings` | Load the default and local configuration; keys that apply at restart | `app`, `git_credential` |
 | `git_credential` | Command-line entry point for git | git |
@@ -349,7 +343,7 @@ sequenceDiagram
         end
         CC-->>CS: result
         alt success
-            CS-->>AB: reply (command ID, message, language)
+            CS-->>AB: reply (command ID, message)
         else error result
             CS-->>AB: notice command_failed (error text)
         end
@@ -360,7 +354,7 @@ sequenceDiagram
 - Claude Code runs in PERMISSION_MODE (`auto`). The server allows each permission prompt and logs it at INFO. A client never sees a prompt. The tool `AskUserQuestion` is disallowed: Claude asks clarifying questions in the reply text.
 - The tool policy of a session: `allow` (not `null`) gives the only tools of Claude Code (`tools`); `deny` adds tools to `disallowed_tools`. The names are the tool names of Claude Code, e.g. `WebSearch`, `WebFetch`, `Bash`.
 - The status text names the tool action, or gives the first STATUS_WORDS (6) words of the current text block.
-- The reply language: the server detects it in the reply text. Below LANGUAGE_THRESHOLD (0.70), the session keeps its current language.
+- The reply has no language. The Agent Broker gives the language of each reply (API of the Agent Broker, section 6.1.1).
 - A slash command: the server sends a name from the command list of the session. An unknown name gets the reply "Unknown command /name". With no command list, the server sends each slash command. The reply is the output of the command in English, or "Done." if there is no output. The server logs each slash command at INFO.
 - `/model` and `/effort` change the tag of the session only. The tag keeps only a value of `GET /models` or `GET /efforts`: e.g. `/effort ultracode` works for the open process, but the next process uses the effort of the tag. `/clear` starts a new Claude chat: section 5 gives the rules of the tag and of the language.
 - An authentication failure gives `command_failed` with the text "Claude login expired". The server does not check the token before.
@@ -386,7 +380,6 @@ How the server sees the end of a command:
 | --- | --- | --- |
 | Sessions | the session store of Claude Code (`.claude/` and `.claude.json` in `HOME`) | Each Claude session with its workspace folder and its tag (the client ID, the session ID of the agent API, the creation time, the model and the effort) |
 | Open session | memory, one for each open session | The `ClaudeSDKClient` and its process, the state (`idle`, `working`, `stopped`), the slash command names, the open streams |
-| Reply language | memory, one for each session | The current language. It stays for the life of the server. Only `/clear` resets it |
 | Last command ID | memory, one for each session | Detects a duplicate command |
 | Last reply | memory, one for each session | The reply, the time when it was ready, the flag "sent" |
 
@@ -420,7 +413,6 @@ At start, the local values replace the defaults of the same keys. A local key th
 | `listen` | SERVER_PORT (38444) on `listen.host` (`127.0.0.1`) |
 | `server` | REPLY_REPLAY (600 s), WORKSPACE_ROOT (`~/workspaces`), SESSION_CLOSE_GRACE (60 s) |
 | `claude` | CLAUDE_GIT_CREDENTIALS, PERMISSION_MODE (`auto`), CLAUDE_MODELS (`opus`, `sonnet`, `haiku`), DEFAULT_MODEL (`opus`), DEFAULT_EFFORT (`medium`), VOICE_MODE_PREFIX, SILENCE_RESTART (3600 s) |
-| `language` | SUPPORTED_LANGUAGES (`en`, `pl`), DEFAULT_LANGUAGE (`en`), LANGUAGE_THRESHOLD (0.70) |
 | `watchdog` | HEARTBEAT (60 s), CLAUDE_RESTART_BACKOFF (1, 5, 30 s), CLAUDE_MAX_RESTARTS (3) |
 | `logging` | SERVER_LOG_LEVEL (ERROR) of each component. It selects the lines that go to the agent stream. |
 | `credentials` | VAULT, VAULTKEEPER, and the key and the environment variable of each secret. The local file gives the vault entry of each secret |
@@ -484,7 +476,6 @@ The target host: ASUS NUC 15 Pro+, Intel Core Ultra 5 225H, 32 GB, Ubuntu Server
 | Dependency | Use |
 | --- | --- |
 | `claude-agent-sdk` 0.2.159 | Claude Code. The Linux wheel bundles Claude Code. |
-| `lingua-language-detector` | Language of replies |
 | `aiohttp` | HTTP server, SSE |
 | `ruamel.yaml` | Configuration |
 | `jsonschema` | Check of the messages |
@@ -549,9 +540,6 @@ The open issues are in the [GitHub issues](https://github.com/npstash/gustaw_cla
 | SERVER_PORT | 38444 | — | `listen.port` | Port of the agent API on `127.0.0.1` |
 | WORKSPACE_ROOT | `~/workspaces` | — | `server.workspace_root` | Root of the session workspaces |
 | SESSION_CLOSE_GRACE | 60 | s | `server.session_close_grace_s` | Time before the process of an unused session ends |
-| SUPPORTED_LANGUAGES | `en`, `pl` | — | `language.supported` | Languages of the reply language detection |
-| DEFAULT_LANGUAGE | `en` | — | `language.default` | Language at the first process of a session and after `/clear` |
-| LANGUAGE_THRESHOLD | 0.70 | — | `language.threshold` | Minimum confidence of the reply language detection |
 | SERVER_LOG_LEVEL | ERROR | — | `logging.levels.[component]` | Default log level of each server component |
 | LOG_EVENT_RATE | 20 | events/s | — | Maximum log events that the server sends in each second |
 | COMMIT_SUBJECT_MAX | 80 | characters | — | Maximum length of the commit subject in the start line |

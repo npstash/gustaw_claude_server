@@ -29,8 +29,6 @@ CONFIG: dict[str, JsonValue] = {
     "claude.permission_mode": "auto",
     "claude.voice_mode_prefix": "[Voice mode]",
     "claude.silence_restart_s": 3600,
-    "language.default": "en",
-    "language.threshold": 0.7,
     "server.session_close_grace_s": 60,
     "watchdog.heartbeat_s": 60,
     "watchdog.claude_restart_backoff_s": [1, 5, 30],
@@ -82,12 +80,6 @@ class Timer:
         await settle()
 
 
-def fake_detect(value: str) -> tuple[str, float] | None:
-    if any(ch in value for ch in "ąćęłńóśźż"):
-        return "pl", 0.95
-    return "en", 0.9
-
-
 class RecordingHub(EventHub):
     """The real hub. It also records each notice, also of a session with no stream."""
 
@@ -96,8 +88,8 @@ class RecordingHub(EventHub):
         self.noticed: list[tuple[str, str, str | None, str]] = []
         self.on_reply: Callable[[], None] | None = None     # runs in the call that publishes a reply
 
-    def reply(self, session_id: str, command_id: str, message: str, language: str) -> None:
-        super().reply(session_id, command_id, message, language)
+    def reply(self, session_id: str, command_id: str, message: str) -> None:
+        super().reply(session_id, command_id, message)
         if self.on_reply is not None:
             self.on_reply()
 
@@ -120,7 +112,7 @@ class Rig:
         self.catalogue = Catalogue(self.store, root, now=lambda: T0)
         self.sessions = Sessions(
             hub=self.hub, catalogue=self.catalogue, get=self.config.__getitem__,
-            env=lambda: {"CLAUDE_CODE_OAUTH_TOKEN": "token"}, detect=fake_detect,
+            env=lambda: {"CLAUDE_CODE_OAUTH_TOKEN": "token"},
             client_factory=lambda options: FakeClient(options, self.behaviour),
             clock=self.timer.clock, sleep=self.timer.sleep)
 
@@ -363,7 +355,7 @@ def test_slash_commands(root: Path) -> None:
         assert rig.clients[0].prompts == ["/compact", "/model sonnet"]   # no voice-mode prefix
         assert [r["message"] for r in replies] == ["Done.", "Set model to `Sonnet` for this session only",
                                                   "Unknown command /status"]
-        assert all(r["language"] == "en" for r in replies)
+        assert all("language" not in r for r in replies)
         record = await rig.catalogue.get(sid)
         assert record is not None and record.model == "sonnet"          # only this session
         assert rig.config["claude.default_model"] == "opus"
@@ -392,8 +384,8 @@ def test_sessions_work_in_parallel(root: Path) -> None:
         await settle()
         replies_a = [b for n, b in drain(sub_a) if n == "reply"]
         replies_b = [b for n, b in drain(sub_b) if n == "reply"]
-        assert replies_a == [{"session": first, "command_id": cmd_a, "message": "a done", "language": "en"}]
-        assert replies_b == [{"session": second, "command_id": cmd_b, "message": "b done", "language": "en"}]
+        assert replies_a == [{"session": first, "command_id": cmd_a, "message": "a done"}]
+        assert replies_b == [{"session": second, "command_id": cmd_b, "message": "b done"}]
         await rig.sessions.shutdown()
         assert client_a.disconnected and client_b.disconnected
         assert rig.sessions.open_sessions() == 0

@@ -39,7 +39,6 @@ from .jsontypes import JsonObject, JsonValue
 from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError, SessionState, SettingName, iso
 from .settings import EFFORTS
 from .hub import SessionEvents
-from .language import Detect, ReplyLanguage
 from .slash import Slash, names, parse
 from .status import StatusTracker, approval_line
 
@@ -132,7 +131,6 @@ class ProcessContext:
     catalogue: SessionCatalogue
     get: Callable[[str], JsonValue]                         # a value of the configuration
     env: Callable[[], dict[str, str]]                       # the environment of Claude Code
-    detect: Detect                                          # the language detector
     client_factory: Callable[[ClaudeAgentOptions], AgentClient]
     clock: Callable[[], float]
     sleep: Callable[[float], Awaitable[None]]
@@ -153,10 +151,6 @@ class SessionProcess:
         self.current: Command | None = None
         self.last_command_id: str | None = None
         self.claude_session_id: str | None = None
-        # The reply language stays for the life of the server. Only a new Claude chat resets it.
-        self.language = ReplyLanguage(self._str("language.default"),
-                                      lambda: as_float("language.threshold", self._ctx.get("language.threshold")),
-                                      context.detect)
         self._client: AgentClient | None = None
         self._pump_task: asyncio.Task[None] | None = None
         self._opening: asyncio.Task[None] | None = None
@@ -219,10 +213,6 @@ class SessionProcess:
         self._seen_session = True
         if claude_session_id == self.claude_session_id:
             return False
-        if self.claude_session_id is not None:
-            # A new Claude chat in the same process, e.g. after /clear. A failed
-            # resume sets no ID before the new chat: the conversation continues for the clients.
-            self.language.reset(self._str("language.default"))
         self.claude_session_id = claude_session_id
         log.info("Session %s: Claude session ID %s", self.session_id, claude_session_id)
         return True
@@ -497,10 +487,10 @@ class SessionProcess:
             if self.commands is not None and slash.name not in self.commands:
                 reply = REPLY_UNKNOWN.format(name=slash.name)
                 log.info("Session %s: slash command %s (%s) refused: %s", self.session_id, command_id, mode, text)
-                log.info("Session %s: reply %s (en): %s", self.session_id, command_id, reply)
+                log.info("Session %s: reply %s: %s", self.session_id, command_id, reply)
                 if state == "stopped":
                     self._set_state("idle")
-                self._ctx.hub.reply(self.session_id, command_id, reply, "en")
+                self._ctx.hub.reply(self.session_id, command_id, reply)
                 self.check_close()
                 return "accepted"
             # A slash command must be the start of the prompt: no voice-mode prefix.
@@ -666,14 +656,12 @@ class SessionProcess:
             if command.slash is not None:
                 # The output of Claude Code commands is English.
                 reply = reply if reply.strip() else REPLY_DONE
-                language = "en"
                 await self._keep_setting(command.slash, reply)
                 if self._ended:
                     return      # a delete or a shutdown came during the write of the tag: send no reply
-            else:
-                language = self.language.update(reply)
-            log.info("Session %s: reply %s (%s): %s", self.session_id, command.id, language, reply)
-            self._ctx.hub.reply(self.session_id, command.id, reply, language)
+            # The Agent Broker gives the language of the reply.
+            log.info("Session %s: reply %s: %s", self.session_id, command.id, reply)
+            self._ctx.hub.reply(self.session_id, command.id, reply)
 
     def _after_command(self) -> None:
         if self.current is not None or self._ended:

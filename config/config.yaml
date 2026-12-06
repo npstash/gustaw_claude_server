@@ -22,11 +22,6 @@ claude:
   voice_mode_prefix: "[Voice mode] This command was spoken and transcribed by speech recognition. It can contain recognition errors. The reply will be spoken."
   silence_restart_s: 3600    # an open command with no SDK event for this time restarts the process of that session
 
-language:
-  supported: [en, pl]
-  default: en
-  threshold: 0.70
-
 watchdog:
   heartbeat_s: 60
   claude_restart_backoff_s: [1, 5, 30]

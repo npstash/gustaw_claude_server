@@ -24,7 +24,6 @@ from gustaw_claude_server import workspace as workspace_module
 from gustaw_claude_server.app import LogForwardHandler, serve
 from gustaw_claude_server.catalogue import ChatInfo, ChatStoreError, Tag, decode_tag
 from gustaw_claude_server.git_credential import answer
-from gustaw_claude_server.language import ReplyLanguage
 from gustaw_claude_server.session import claude_env, looks_like_auth_failure
 from gustaw_claude_server.status import StatusTracker, approval_line, describe_tool
 from fake_store import FakeChatStore
@@ -317,8 +316,7 @@ def test_voice_command_gives_status_and_reply(tmp_path: Path) -> None:
     assert events[0] == ("state", {"session": sid, "state": "idle"})
     assert [e[1]["text"] for e in events if e[0] == "status"] == ["Let me look at the configuration",
                                                                   "editing config.yaml"]
-    assert ("reply", {"session": sid, "command_id": cid, "message": "All good. The file is fixed.",
-                      "language": "en"}) in events
+    assert ("reply", {"session": sid, "command_id": cid, "message": "All good. The file is fixed."}) in events
     assert ("state", {"session": sid, "state": "working"}) in events
     assert all("agent" not in body for _, body in events)
     assert client.prompts == ["[Voice mode] This command was spoken. The reply will be spoken."
@@ -360,7 +358,7 @@ def test_api_retries_give_retry_status(tmp_path: Path) -> None:
     assert (second["kind"], second["text"]) == ("activity", "the API failed, retry 2 of 10")   # no delay: no time
 
 
-def test_text_mode_has_no_prefix_and_language_changes(tmp_path: Path) -> None:
+def test_text_mode_has_no_prefix_and_the_reply_has_no_language(tmp_path: Path) -> None:
     behaviour = Behaviour()
     behaviour.answer = answer_with("Zrobione, plik jest już poprawiony.")
 
@@ -375,7 +373,7 @@ def test_text_mode_has_no_prefix_and_language_changes(tmp_path: Path) -> None:
 
     prompts, reply = run(scenario())
     assert prompts == ["napraw plik"]
-    assert reply[1]["language"] == "pl"
+    assert "language" not in reply[1]          # the Agent Broker gives the language
 
 
 def test_command_with_no_mode_is_a_text_command(tmp_path: Path) -> None:
@@ -820,7 +818,7 @@ def test_configuration_api(tmp_path: Path) -> None:
         async with Harness(tmp_path) as h:
             out: dict[str, Reply] = {}
             out["all"] = check("ConfigValues", await h.call("GET", "/config"))
-            out["one"] = check("ConfigValue", await h.call("GET", "/config/language.threshold"))
+            out["one"] = check("ConfigValue", await h.call("GET", "/config/watchdog.heartbeat_s"))
             out["level"] = check("ConfigSetResult", await h.call("PUT", "/config/logging.levels.api",
                                                                  {"value": "DEBUG"}))
             out["port"] = check("ConfigSetResult", await h.call("PUT", "/config/listen.port", {"value": 9443}))
@@ -829,13 +827,11 @@ def test_configuration_api(tmp_path: Path) -> None:
             out["grace"] = check("ConfigSetResult", await h.call("PUT", "/config/server.session_close_grace_s",
                                                                  {"value": 5}))
             out["type"] = await h.call("PUT", "/config/listen.port", {"value": "x"})
-            out["range"] = await h.call("PUT", "/config/language.threshold", {"value": 2})
+            out["range"] = await h.call("PUT", "/config/watchdog.heartbeat_s", {"value": 0})
             out["missing"] = await h.call("PUT", "/config/nothing.here", {"value": 1})
             out["get_missing"] = await h.call("GET", "/config/nothing.here")
             out["no_value"] = await h.call("PUT", "/config/listen.port", {})
             out["not_json"] = await h.call("PUT", "/config/listen.port", raw="x")
-            out["languages"] = check("ConfigSetResult", await h.call("PUT", "/config/language.supported",
-                                                                     {"value": ["en"]}))
             out["after"] = await h.call("GET", "/config/listen.port")
             return out, logging.getLogger("claude_server.api").level, h.config.path.read_text(encoding="utf-8")
 
@@ -848,14 +844,14 @@ def test_configuration_api(tmp_path: Path) -> None:
     for removed in ("claude.repo_path", "listen.cert_file", "credentials.secrets.api_user.entry",
                     "credentials.secrets.api_password.entry", "credentials.secrets.tls_private_key.entry"):
         assert removed not in keys
-    assert out["one"] == (200, {"key": "language.threshold", "value": 0.7})
+    assert out["one"] == (200, {"key": "watchdog.heartbeat_s", "value": 60})
+    assert not any(str(key).startswith("language.") for key in keys)      # the Agent Broker gives the language
     assert out["level"][1] == {"key": "logging.levels.api", "value": "DEBUG", "applied": "now"}
     assert level == logging.DEBUG
     assert out["port"][1] == {"key": "listen.port", "value": 9443, "applied": "at_restart"}
     assert out["root"][1]["applied"] == "at_restart" and out["grace"][1]["applied"] == "now"
     assert all(out[name][0] == 400 for name in ("type", "range", "no_value", "not_json"))
     assert out["missing"][0] == 404 and out["get_missing"][0] == 404
-    assert out["languages"][1]["applied"] == "now"
     assert out["after"][1]["value"] == 9443              # the API shows the saved value
     assert "port: 9443" in text_now and "api: DEBUG" in text_now
     for name in ("type", "range", "missing", "get_missing", "no_value", "not_json"):
@@ -1012,7 +1008,7 @@ def test_slash_commands_have_no_prefix_done_and_unknown(tmp_path: Path) -> None:
     assert client.options.model == "opus" and client.options.effort == "medium"
     assert [r["message"] for r in replies[:3]] == ["Done.", "Set model to `Sonnet` for this session only",
                                                   "Unknown command /status"]
-    assert all(r["language"] == "en" for r in replies)
+    assert all("language" not in r for r in replies)
     assert model == "opus" and effort == "medium"          # a slash command changes no default
 
 
@@ -1030,24 +1026,6 @@ def test_status_tracker() -> None:
     assert describe_tool("Bash", {"command": "git status --short && echo"}) == "running git status --short &&"
     assert describe_tool("mcp__github__create_pr", {}) == "using github"
     assert approval_line("Edit", {"file_path": "C:\\r\\a.py", "old_string": "x"}) == "Approved: Edit C:\\r\\a.py"
-
-
-def test_reply_language_threshold() -> None:
-    lang = ReplyLanguage("en", lambda: 0.7, lambda t: ("pl", 0.5) if t == "low" else ("pl", 0.9))
-    assert lang.update("low") == "en"
-    assert lang.update("high") == "pl"
-    assert lang.update("") == "pl"
-    lang.reset()
-    assert lang.current == "en"
-
-
-def test_real_language_detector() -> None:
-    from gustaw_claude_server.language import lingua_detector
-    detect = lingua_detector(["en", "pl"])
-    english = detect("The tests pass and the change is pushed to the branch.")
-    polish = detect("Testy przechodzą, a zmiana jest wysłana na gałąź.")
-    assert english is not None and polish is not None
-    assert english[0] == "en" and polish[0] == "pl"
 
 
 def test_auth_pattern() -> None:

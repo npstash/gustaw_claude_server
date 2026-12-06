@@ -22,7 +22,6 @@ def xdg_folder(variable: str, default: str) -> Path:
 LOCAL_CONFIG = xdg_folder("XDG_CONFIG_HOME", ".config") / "local.yaml"
 LOG_FILE = xdg_folder("XDG_STATE_HOME", ".local/state") / "logs" / "server.log"
 COMPONENTS = ("api", "claude_session", "watchdog")
-LANGUAGES = ("en", "pl")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")    # the effort levels of Claude Code
 
 # A change of these keys applies only after a restart of the server.
@@ -39,11 +38,6 @@ RESTART_PREFIXES = (
 def _models(value: JsonValue) -> None:
     if not isinstance(value, list) or not value or any(not isinstance(v, str) or not v.strip() for v in value):
         raise cfg.ConfigError("give a list of model IDs, e.g. [opus, sonnet]")
-
-
-def _languages(value: JsonValue) -> None:
-    if not isinstance(value, list) or not value or any(v not in LANGUAGES for v in value):
-        raise cfg.ConfigError(f"give a list with items from: {', '.join(LANGUAGES)}")
 
 
 def _backoff(value: JsonValue) -> None:
@@ -81,9 +75,6 @@ VALIDATORS: dict[str, cfg.Validator] = {
     "claude.default_model": _non_empty_string,
     "claude.default_effort": cfg.one_of(*EFFORTS),
     "claude.silence_restart_s": cfg.number_range(1),
-    "language.supported": _languages,
-    "language.default": cfg.one_of(*LANGUAGES),
-    "language.threshold": cfg.number_range(0.0, 1.0),
     "watchdog.heartbeat_s": cfg.number_range(1),
     "watchdog.claude_restart_backoff_s": _backoff,
     "watchdog.claude_max_restarts": cfg.number_range(1),

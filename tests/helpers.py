@@ -13,7 +13,6 @@ from claude_agent_sdk import Message
 from gustaw_claude_server import messages, settings
 from gustaw_claude_server.app import Server
 from gustaw_claude_server.hub import Subscriber
-from gustaw_claude_server.language import Detect
 from fake_sdk import Behaviour, FakeClient, init, result, text, tool  # noqa: F401 - names of the tests
 from gustaw_claude_server.jsontypes import JsonObject, JsonValue
 from doubles import FakeSecrets, read_events
@@ -35,10 +34,6 @@ claude:
   default_effort: medium
   voice_mode_prefix: "[Voice mode] This command was spoken. The reply will be spoken."
   silence_restart_s: 3600
-language:
-  supported: [en, pl]
-  default: en
-  threshold: 0.70
 watchdog:
   heartbeat_s: 60
   claude_restart_backoff_s: [0.01, 0.01, 0.01]
@@ -65,16 +60,6 @@ def field(body: JsonObject, key: str) -> str:
     if not isinstance(value, str):
         raise AssertionError(f"{key} is no string")
     return value
-
-
-def fake_detector(languages: Iterable[str]) -> Detect:
-    def detect(value: str) -> tuple[str, float] | None:
-        if any(ch in value for ch in "ąćęłńóśźż"):
-            return "pl", 0.95
-        if value.startswith("??"):
-            return "pl", 0.30
-        return "en", 0.9
-    return detect
 
 
 class Stream:
@@ -166,7 +151,7 @@ class Harness:
             self.config.set(key.replace("__", "."), value)
         self.server = Server(self.config, FakeSecrets({"claude_code_token": "oauth-token"}), self.store,
                              client_factory=lambda options: FakeClient(options, self.behaviour),
-                             detector_factory=fake_detector, helper_env=lambda: {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "vault-home")})
+                             helper_env=lambda: {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "vault-home")})
         # An agent stream from before the start: it gets the log lines of the start.
         self.start_log: Subscriber = self.server.hub.subscribe_agent()
         self._task: asyncio.Task[int] | None = None
@@ -266,4 +251,4 @@ def answer_with(*texts: str) -> Callable[[FakeClient, str], list[Message]]:
 
 
 __all__ = ["Behaviour", "FakeClient", "Harness", "Stream", "Event", "Reply", "field", "init", "result",
-           "text", "tool", "answer_with", "fake_detector"]
+           "text", "tool", "answer_with"]
