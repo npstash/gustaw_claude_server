@@ -166,3 +166,4 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261207-06 Opus-5.5 f52b53c9432c The first message of the model with no open command starts a background turn; a message of a subagent does not
 - 20261207-07 Opus-5.5 f52b53c9432c A failed or interrupted background turn, or one without text, gives only a log line
 - 20261207-08 Nestor eefff81acd1c The status text of a shell command is "running a command"; it does not show the command line
+- 20261207-09 Nestor 6bedc2fe9356 A status text shows no command line, search pattern, path or URL: a search gives "searching files"; in a text block, a path gives its last part and a URL gives "a link"
