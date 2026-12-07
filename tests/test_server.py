@@ -1023,7 +1023,7 @@ def test_status_tracker() -> None:
     assert tracker.tool("Read", {"file_path": "/a/b/notes.md"}) == "reading notes.md"
     assert tracker.tool("Read", {"file_path": "/a/b/notes.md"}) is None
     assert tracker.retry(2, 10) == "the API failed, retry 2 of 10"
-    assert describe_tool("Bash", {"command": "git status --short && echo"}) == "running git status --short &&"
+    assert describe_tool("Bash", {"command": "git status --short && echo"}) == "running a command"
     assert describe_tool("mcp__github__create_pr", {}) == "using github"
     assert approval_line("Edit", {"file_path": "C:\\r\\a.py", "old_string": "x"}) == "Approved: Edit C:\\r\\a.py"
 

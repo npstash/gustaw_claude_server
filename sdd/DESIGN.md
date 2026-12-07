@@ -358,7 +358,7 @@ sequenceDiagram
 - A command without a mode is a `text` command. A command has no time limit while Claude Code sends events.
 - Claude Code runs in PERMISSION_MODE (`auto`). The server allows each permission prompt and logs it at INFO. A client never sees a prompt. The tool `AskUserQuestion` is disallowed: Claude asks clarifying questions in the reply text.
 - The tool policy of a session: `allow` (not `null`) gives the only tools of Claude Code (`tools`); `deny` adds tools to `disallowed_tools`. The names are the tool names of Claude Code, e.g. `WebSearch`, `WebFetch`, `Bash`.
-- The status text names the tool action, or gives the first STATUS_WORDS (6) words of the current text block.
+- The status text names the tool action, or gives the first STATUS_WORDS (6) words of the current text block. A shell command gives "running a command": the status text does not show the command line.
 - The reply has no language. The Agent Broker gives the language of each reply (API of the Agent Broker, section 6.1.1).
 - A slash command: the server sends a name from the command list of the session. An unknown name gets the reply "Unknown command /name". With no command list, the server sends each slash command. The reply is the output of the command in English, or "Done." if there is no output. The server logs each slash command at INFO.
 - `/model` and `/effort` change the tag of the session only. The tag keeps only a value of `GET /models` or `GET /efforts`: e.g. `/effort ultracode` works for the open process, but the next process uses the effort of the tag. `/clear` starts a new Claude chat: section 5 gives the rules of the tag and of the language.

@@ -31,8 +31,7 @@ def describe_tool(name: str, data: JsonObject | None) -> str:
     """A few words about one tool call, for example "editing config.yaml"."""
     data = data or {}
     if name == "Bash":
-        command = _words(str(data.get("command", "")), 4)
-        return f"running {command}" if command else "running a command"
+        return "running a command"          # a command line is not for speech
     if name in ("Edit", "MultiEdit", "NotebookEdit"):
         return f"editing {_name(data.get('file_path') or data.get('notebook_path'))}"
     if name == "Write":
