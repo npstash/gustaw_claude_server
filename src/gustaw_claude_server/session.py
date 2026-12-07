@@ -227,12 +227,17 @@ class Sessions(SessionManager):
     async def silence_check(self) -> None:
         while True:
             limit = as_float("claude.silence_restart_s", self._get("claude.silence_restart_s"))
+            background = max(limit, as_float("claude.background_task_limit_s",
+                                              self._get("claude.background_task_limit_s")))
             await self._sleep(min(SILENCE_STEP_S, limit / 4))
             now = self._clock()
             for process in list(self._processes.values()):
-                if process.current is not None and process.is_open and now - process.last_event >= limit:
+                # A command, a background turn or a task of Claude Code waits for SDK events.
+                waits = process.current is not None or process.background_turn or bool(process.background_tasks)
+                silence = background if process.background_tasks else limit
+                if waits and process.is_open and now - process.last_event >= silence:
                     try:
-                        await process.silence_restart(limit)
+                        await process.silence_restart(silence)
                     except Exception as exc:  # noqa: BLE001 - the check of the other sessions must continue
                         watchdog_log.error("Session %s: the silence restart failed: %s: %s", process.session_id,
                                            type(exc).__name__, exc)

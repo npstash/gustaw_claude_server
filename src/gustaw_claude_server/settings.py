@@ -75,6 +75,7 @@ VALIDATORS: dict[str, cfg.Validator] = {
     "claude.default_model": _non_empty_string,
     "claude.default_effort": cfg.one_of(*EFFORTS),
     "claude.silence_restart_s": cfg.number_range(1),
+    "claude.background_task_limit_s": cfg.number_range(1),
     "watchdog.heartbeat_s": cfg.number_range(1),
     "watchdog.claude_restart_backoff_s": _backoff,
     "watchdog.claude_max_restarts": cfg.number_range(1),

@@ -118,6 +118,18 @@ def test_mark_sent_ignores_other_body_and_new_reply_resets() -> None:
     assert drain(hub.subscribe(S1)) == ["state", "reply"]
 
 
+def test_a_background_result_comes_again_until_a_stream_got_it() -> None:
+    hub, _ = make()
+    hub.reply(S1, cid(), "one")
+    hub.notice(S1, "command_failed", "Limit.", cid())          # another notice: not replayed
+    hub.notice(S1, "background_result", "Here is the joke.")
+    assert drain(hub.subscribe(S1)) == ["state", "notice"]
+    reply = hub.last_reply(S1)
+    assert reply is not None and reply.event == "notice"
+    hub.mark_sent(S1, dict(reply.body))
+    assert drain(hub.subscribe(S1)) == ["state"]
+
+
 def test_live_events_reach_each_stream_of_the_session_only() -> None:
     hub, _ = make()
     a1, a2, b = hub.subscribe(S1), hub.subscribe(S1), hub.subscribe(S2)

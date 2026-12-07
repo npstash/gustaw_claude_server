@@ -21,6 +21,7 @@ claude:
   default_effort: medium     # DEFAULT_EFFORT: low, medium, high, xhigh or max; the effort of a new session that gives none
   voice_mode_prefix: "[Voice mode] This command was spoken and transcribed by speech recognition. It can contain recognition errors. The reply will be spoken."
   silence_restart_s: 3600    # an open command with no SDK event for this time restarts the process of that session
+  background_task_limit_s: 28800  # BACKGROUND_TASK_LIMIT: while a background task runs, the silence limit is the larger of this and silence_restart_s
 
 watchdog:
   heartbeat_s: 60
