@@ -83,8 +83,8 @@ def test_state_dedup_and_sessions_are_separate() -> None:
 
 def test_replay_rules() -> None:
     hub, clock = make()
-    hub.reply(S1, cid(), "text", "en")  # no stream: not sent
-    hub.reply(S2, cid(), "other", "en")
+    hub.reply(S1, cid(), "text")  # no stream: not sent
+    hub.reply(S2, cid(), "other")
     first = hub.subscribe(S1)
     assert drain(first) == ["state", "reply"]
     # No stream got it: a second stream also gets it, until mark_sent.
@@ -99,7 +99,7 @@ def test_replay_rules() -> None:
 
 def test_replay_age_limit() -> None:
     hub, clock = make()
-    hub.reply(S1, cid(), "text", "en")
+    hub.reply(S1, cid(), "text")
     clock.now += REPLAY
     assert drain(hub.subscribe(S1)) == ["state", "reply"]
     clock.now += 0.1
@@ -108,14 +108,26 @@ def test_replay_age_limit() -> None:
 
 def test_mark_sent_ignores_other_body_and_new_reply_resets() -> None:
     hub, _ = make()
-    hub.reply(S1, cid(), "one", "en")
+    hub.reply(S1, cid(), "one")
     hub.mark_sent(S1, {"x": "y"})
     assert drain(hub.subscribe(S1)) == ["state", "reply"]
     reply = hub.last_reply(S1)
     assert reply is not None
     hub.mark_sent(S1, reply.body)
-    hub.reply(S1, cid(), "two", "en")
+    hub.reply(S1, cid(), "two")
     assert drain(hub.subscribe(S1)) == ["state", "reply"]
+
+
+def test_a_background_result_comes_again_until_a_stream_got_it() -> None:
+    hub, _ = make()
+    hub.reply(S1, cid(), "one")
+    hub.notice(S1, "command_failed", "Limit.", cid())          # another notice: not replayed
+    hub.notice(S1, "background_result", "Here is the joke.")
+    assert drain(hub.subscribe(S1)) == ["state", "notice"]
+    reply = hub.last_reply(S1)
+    assert reply is not None and reply.event == "notice"
+    hub.mark_sent(S1, dict(reply.body))
+    assert drain(hub.subscribe(S1)) == ["state"]
 
 
 def test_live_events_reach_each_stream_of_the_session_only() -> None:
@@ -136,7 +148,7 @@ def test_bodies_have_session_and_no_agent() -> None:
     sub = hub.subscribe(S1)
     drain(sub)
     hub.status(S1, "x")
-    hub.reply(S1, cid(), "m", "de")
+    hub.reply(S1, cid(), "m")
     hub.notice(S1, "lifecycle", "t")
     while not sub.queue.empty():
         item = sub.queue.get_nowait()
@@ -153,7 +165,7 @@ def test_validation_errors() -> None:
     with pytest.raises(messages.MessageError):
         hub.status(S1, "x", kind="other")
     with pytest.raises(messages.MessageError):
-        hub.reply(S1, "not-a-uuid", "m", "en")
+        hub.reply(S1, "not-a-uuid", "m")
     with pytest.raises(messages.MessageError):
         hub.notice(S1, "unknown", "t")
     with pytest.raises(messages.MessageError):
@@ -199,7 +211,7 @@ def test_forget_deletes_data_and_ends_streams() -> None:
     hub, _ = make()
     sub = hub.subscribe(S1)
     hub.set_state(S1, "working")
-    hub.reply(S1, cid(), "m", "en")
+    hub.reply(S1, cid(), "m")
     hub.forget(S1)
     assert drain(sub)[-1] == "END"
     assert hub.state(S1) == "idle"
@@ -334,9 +346,9 @@ def test_mark_sent_accepts_a_copy_and_ignores_an_older_reply() -> None:
     hub, _ = make()
     sub = hub.subscribe(S1)
     drain(sub)
-    hub.reply(S1, cid(), "old", "en")
+    hub.reply(S1, cid(), "old")
     old = sub.queue.get_nowait()
-    hub.reply(S1, cid(), "new", "en")
+    hub.reply(S1, cid(), "new")
     new = sub.queue.get_nowait()
     assert old is not None and new is not None
     hub.mark_sent(S1, dict(old[1]))  # the stream wrote the old reply: the new one is not sent
@@ -447,7 +459,7 @@ def test_channel_with_no_data_is_deleted() -> None:
     assert hub._channels == {}
     # A state or a last reply keeps the channel until forget.
     hub.set_state(S1, "stopped")
-    hub.reply(S2, cid(), "m", "en")
+    hub.reply(S2, cid(), "m")
     hub.close_session_streams(S1)
     assert set(hub._channels) == {S1, S2}
     hub.forget(S1)

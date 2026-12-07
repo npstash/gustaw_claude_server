@@ -71,7 +71,6 @@ See [DESIGN.md](sdd/DESIGN.md), section 8.4.
 | `src/gustaw_claude_server/catalogue.py`, `workspace.py` | The sessions, their tags in the session store of Claude Code, and the workspace folders. |
 | `src/gustaw_claude_server/hub.py` | The events of each session, the agent stream and the last reply. |
 | `src/gustaw_claude_server/status.py` | The short status texts and the approval log lines. |
-| `src/gustaw_claude_server/language.py` | The language of each reply. |
 | `src/gustaw_claude_server/slash.py` | The parser of the slash commands. |
 | `src/gustaw_claude_server/settings.py` | The configuration: the validators and the keys that apply at restart. |
 | `src/gustaw_claude_server/git_credential.py` | The git credential helper of the workspaces. |

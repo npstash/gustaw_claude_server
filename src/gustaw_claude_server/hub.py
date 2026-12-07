@@ -30,9 +30,16 @@ log = logs.get("api")
 
 @dataclass
 class LastReply:
+    """The last reply or background result of a session, for the replay at the next stream."""
     body: JsonObject
     ready_at: float
     sent: bool = False
+    event: str = "reply"
+
+
+def replayed(event: str, body: JsonObject) -> bool:
+    """A reply and a background result come again at the next stream if no stream got them."""
+    return event == "reply" or (event == "notice" and body.get("kind") == "background_result")
 
 
 @dataclass(eq=False)
@@ -90,7 +97,7 @@ class SessionEvents(Protocol):
     def set_state(self, session_id: str, state: str) -> None: ...
     def status(self, session_id: str, text: str, kind: str = "activity") -> None: ...
     def retry(self, session_id: str, text: str, attempt: int, retry_at: str) -> None: ...
-    def reply(self, session_id: str, command_id: str, message: str, language: str) -> None: ...
+    def reply(self, session_id: str, command_id: str, message: str) -> None: ...
     def notice(self, session_id: str, kind: str, text: str, command_id: str | None = None) -> None: ...
     def stream_count(self, session_id: str) -> int: ...
     def set_streams_listener(self, listener: StreamsListener | None) -> None: ...
@@ -102,7 +109,8 @@ class StreamSource(Protocol):
     """What `api` uses: open and close streams, mark a reply as sent, count streams.
 
     Call `unsubscribe` at the end of each stream, also after `Subscriber.get` returned None.
-    Call `mark_sent` after the write of each `reply` event to a client, replayed or live.
+    Call `mark_sent` after the write of each `reply` event and each `background_result` notice to a client,
+    replayed or live.
     """
 
     def subscribe(self, session_id: str) -> Subscriber: ...
@@ -222,7 +230,8 @@ class EventHub(SessionEvents, StreamSource, AgentEvents):
     # Session streams.
 
     def subscribe(self, session_id: str) -> Subscriber:
-        """Add a stream. Its queue starts with the state and, if recent and not sent, the last reply."""
+        """Add a stream. Its queue starts with the state and, if recent and not sent, the last reply or
+        background result."""
         first: JsonObject = {"session": session_id, "state": self.state(session_id)}
         messages.validate_event("state", first)
         channel = self._channel(session_id)
@@ -230,7 +239,7 @@ class EventHub(SessionEvents, StreamSource, AgentEvents):
         sub.queue.put_nowait(("state", first))
         reply = channel.last_reply
         if reply is not None and not reply.sent and self._clock() - reply.ready_at <= self._replay_s():
-            sub.queue.put_nowait(("reply", reply.body))
+            sub.queue.put_nowait((reply.event, reply.body))
         channel.subscribers.add(sub)
         self._notify(session_id)
         return sub
@@ -264,7 +273,7 @@ class EventHub(SessionEvents, StreamSource, AgentEvents):
         self._channels.pop(session_id, None)
 
     def mark_sent(self, session_id: str, body: JsonObject) -> None:
-        """A stream got the reply: do not send it again at the next connection.
+        """A stream got the reply or the background result: do not send it again at the next connection.
 
         `body` is the body of the reply that the stream got. The hub compares the content, so a
         copy of the body is sufficient. A body of an older reply changes nothing.
@@ -276,8 +285,8 @@ class EventHub(SessionEvents, StreamSource, AgentEvents):
     def _publish(self, session_id: str, event: str, body: JsonObject) -> None:
         messages.validate_event(event, body)
         channel = self._channel(session_id)
-        if event == "reply":
-            channel.last_reply = LastReply(body, self._clock())
+        if replayed(event, body):
+            channel.last_reply = LastReply(body, self._clock(), event=event)
         full = [sub for sub in list(channel.subscribers) if not sub._put((event, body))]
         if not full:
             self._drop_if_empty(session_id)
@@ -312,8 +321,8 @@ class EventHub(SessionEvents, StreamSource, AgentEvents):
         self._publish(session_id, "status", {"session": session_id, "kind": "retry", "text": text,
                                              "attempt": attempt, "retry_at": retry_at})
 
-    def reply(self, session_id: str, command_id: str, message: str, language: str) -> None:
-        body: JsonObject = {"session": session_id, "command_id": command_id, "message": message, "language": language}
+    def reply(self, session_id: str, command_id: str, message: str) -> None:
+        body: JsonObject = {"session": session_id, "command_id": command_id, "message": message}
         self._publish(session_id, "reply", body)
 
     def notice(self, session_id: str, kind: str, text: str, command_id: str | None = None) -> None:

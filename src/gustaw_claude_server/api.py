@@ -18,7 +18,7 @@ from . import logs, messages, sse
 from .jsontypes import JsonObject, JsonValue
 
 from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError, tool_policy
-from .hub import StreamSource, Subscriber
+from .hub import StreamSource, Subscriber, replayed
 from .session import Busy, SessionManager
 from .settings import EFFORTS
 from .workspace import InvalidWorkspaceError, WorkspaceNotFoundError
@@ -329,7 +329,7 @@ class Api:
                     break
                 event, body = item
                 await response.write(sse.encode(event, body))
-                if event == "reply" and session_id is not None:
+                if session_id is not None and replayed(event, body):
                     self.server.hub.mark_sent(session_id, body)
         except ConnectionError:
             pass    # the client left

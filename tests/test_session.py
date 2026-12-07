@@ -8,7 +8,7 @@ from collections.abc import Callable, Coroutine, Iterator
 from pathlib import Path
 
 import pytest
-from claude_agent_sdk import Message
+from claude_agent_sdk import AssistantMessage, Message, TaskNotificationMessage, TaskStartedMessage, TextBlock
 
 from gustaw_claude_server import workspace as workspace_module
 from gustaw_claude_server.catalogue import Catalogue, SessionNotFoundError, Tag, decode_tag, encode_tag
@@ -19,7 +19,7 @@ from gustaw_claude_server.session import Busy, SessionManager, Sessions, claude_
 from gustaw_claude_server import logs, messages
 from gustaw_claude_server.jsontypes import JsonObject, JsonValue
 
-from fake_sdk import UNKNOWN_SESSION, Behaviour, FakeClient, init, result
+from fake_sdk import UNKNOWN_SESSION, Behaviour, FakeClient, init, result, text
 from fake_store import T0, FakeChatStore
 
 CONFIG: dict[str, JsonValue] = {
@@ -29,8 +29,7 @@ CONFIG: dict[str, JsonValue] = {
     "claude.permission_mode": "auto",
     "claude.voice_mode_prefix": "[Voice mode]",
     "claude.silence_restart_s": 3600,
-    "language.default": "en",
-    "language.threshold": 0.7,
+    "claude.background_task_limit_s": 28800,
     "server.session_close_grace_s": 60,
     "watchdog.heartbeat_s": 60,
     "watchdog.claude_restart_backoff_s": [1, 5, 30],
@@ -82,12 +81,6 @@ class Timer:
         await settle()
 
 
-def fake_detect(value: str) -> tuple[str, float] | None:
-    if any(ch in value for ch in "ąćęłńóśźż"):
-        return "pl", 0.95
-    return "en", 0.9
-
-
 class RecordingHub(EventHub):
     """The real hub. It also records each notice, also of a session with no stream."""
 
@@ -96,8 +89,8 @@ class RecordingHub(EventHub):
         self.noticed: list[tuple[str, str, str | None, str]] = []
         self.on_reply: Callable[[], None] | None = None     # runs in the call that publishes a reply
 
-    def reply(self, session_id: str, command_id: str, message: str, language: str) -> None:
-        super().reply(session_id, command_id, message, language)
+    def reply(self, session_id: str, command_id: str, message: str) -> None:
+        super().reply(session_id, command_id, message)
         if self.on_reply is not None:
             self.on_reply()
 
@@ -120,7 +113,7 @@ class Rig:
         self.catalogue = Catalogue(self.store, root, now=lambda: T0)
         self.sessions = Sessions(
             hub=self.hub, catalogue=self.catalogue, get=self.config.__getitem__,
-            env=lambda: {"CLAUDE_CODE_OAUTH_TOKEN": "token"}, detect=fake_detect,
+            env=lambda: {"CLAUDE_CODE_OAUTH_TOKEN": "token"},
             client_factory=lambda options: FakeClient(options, self.behaviour),
             clock=self.timer.clock, sleep=self.timer.sleep)
 
@@ -280,6 +273,58 @@ def test_new_stream_or_command_cancels_the_close(root: Path) -> None:
     run(scenario)
 
 
+def test_a_running_task_keeps_the_process_after_the_grace(root: Path) -> None:
+    async def scenario() -> None:
+        rig = Rig(root)
+        sid = await rig.create()
+        sub = await rig.subscribe(sid)
+        await rig.command(sid, "start a task")
+        client = rig.clients[0]
+        client.send(task_started(client.session_id))
+        await settle()
+        await rig.unsubscribe(sub)
+        await rig.timer.advance(120)
+        assert not client.disconnected
+        client.send(task_ended(client.session_id))
+        await settle()
+        await rig.timer.advance(61)
+        assert client.disconnected
+        await rig.sessions.shutdown()
+    run(scenario)
+
+
+def test_a_turn_without_a_command_gives_working_and_a_background_result(root: Path) -> None:
+    async def scenario() -> None:
+        rig = Rig(root)
+        sid = await rig.create()
+        sub = await rig.subscribe(sid)
+        await rig.command(sid, "In 30 seconds, tell me a joke.")
+        client = rig.clients[0]
+        drain(sub)
+        # A subagent in the background starts no turn.
+        client.send(AssistantMessage([TextBlock("sub")], "model", parent_tool_use_id="t9",
+                                     session_id=client.session_id))
+        await settle()
+        assert rig.sessions.state(sid) == "idle"
+        client.send(text(client.session_id, "Here is the joke."))
+        await settle()
+        assert rig.sessions.state(sid) == "working"
+        with pytest.raises(Busy):
+            await rig.sessions.run_command(sid, cid(), "more")
+        client.send(result(client.session_id, "Here is the joke."))
+        await settle()
+        assert drain(sub) == [("state", {"session": sid, "state": "working"}),
+                              ("notice", {"session": sid, "kind": "background_result", "command_id": None,
+                                          "text": "Here is the joke."}),
+                              ("state", {"session": sid, "state": "idle"})]
+        # A failed turn without a command gives no notice.
+        client.send(text(client.session_id, "x"), result(client.session_id, "Limit.", error=True))
+        await settle()
+        assert notices(drain(sub)) == [] and rig.sessions.state(sid) == "idle"
+        await rig.sessions.shutdown()
+    run(scenario)
+
+
 def test_change_of_the_grace_applies_at_once(root: Path) -> None:
     async def scenario() -> None:
         rig = Rig(root)
@@ -363,7 +408,7 @@ def test_slash_commands(root: Path) -> None:
         assert rig.clients[0].prompts == ["/compact", "/model sonnet"]   # no voice-mode prefix
         assert [r["message"] for r in replies] == ["Done.", "Set model to `Sonnet` for this session only",
                                                   "Unknown command /status"]
-        assert all(r["language"] == "en" for r in replies)
+        assert all("language" not in r for r in replies)
         record = await rig.catalogue.get(sid)
         assert record is not None and record.model == "sonnet"          # only this session
         assert rig.config["claude.default_model"] == "opus"
@@ -392,8 +437,8 @@ def test_sessions_work_in_parallel(root: Path) -> None:
         await settle()
         replies_a = [b for n, b in drain(sub_a) if n == "reply"]
         replies_b = [b for n, b in drain(sub_b) if n == "reply"]
-        assert replies_a == [{"session": first, "command_id": cmd_a, "message": "a done", "language": "en"}]
-        assert replies_b == [{"session": second, "command_id": cmd_b, "message": "b done", "language": "en"}]
+        assert replies_a == [{"session": first, "command_id": cmd_a, "message": "a done"}]
+        assert replies_b == [{"session": second, "command_id": cmd_b, "message": "b done"}]
         await rig.sessions.shutdown()
         assert client_a.disconnected and client_b.disconnected
         assert rig.sessions.open_sessions() == 0
@@ -632,6 +677,37 @@ def test_silence_restart_ends_only_the_silent_process(root: Path, lines: Lines) 
         assert notices(drain(sub_b)) == []
         assert rig.sessions.state(first) == "idle" and rig.sessions.state(second) == "working"
         assert lines.find("watchdog", logging.ERROR, f"Session {first}: command {cmd_a}: no SDK event for 20 s")
+        task.cancel()
+        await rig.sessions.shutdown()
+    run(scenario)
+
+
+def task_started(session_id: str, task_id: str = "task1") -> TaskStartedMessage:
+    return TaskStartedMessage("task_started", {}, task_id=task_id, description="sleep 30", uuid="u", session_id=session_id)
+
+
+def task_ended(session_id: str, task_id: str = "task1") -> TaskNotificationMessage:
+    return TaskNotificationMessage("task_notification", {}, task_id=task_id, status="completed", output_file="",
+                                   summary="done", uuid="u", session_id=session_id)
+
+
+def test_silence_limit_of_a_background_task(root: Path, lines: Lines) -> None:
+    """While a task runs, the limit is the larger of SILENCE_RESTART and BACKGROUND_TASK_LIMIT, also with no command."""
+    async def scenario() -> None:
+        rig = Rig(root, claude__silence_restart_s=20, claude__background_task_limit_s=100)
+        sid = await rig.create()
+        sub = await rig.subscribe(sid)
+        await rig.command(sid, "start a task")
+        client = rig.clients[0]
+        client.send(task_started(client.session_id))
+        await settle()
+        task = asyncio.create_task(rig.sessions.silence_check())
+        await rig.timer.advance(95)
+        assert not client.disconnected                      # no command, but the task runs: limit 100 s
+        await rig.timer.advance(10)
+        assert client.disconnected
+        assert lines.find("watchdog", logging.ERROR, f"Session {sid}: no SDK event for 100 s")
+        assert notices(drain(sub)) == []
         task.cancel()
         await rig.sessions.shutdown()
     run(scenario)

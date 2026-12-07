@@ -157,3 +157,11 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261129-03 Nestor 5da4378ba673 update.sh removes no image by default; with --purge it removes each image gustaw_claude_server:<commit> of an earlier build, keeps latest and the current commit, and keeps an image that a container uses, with a warning
 - 20261205-01 Nestor cd0ee9154c93 The base image floats: the Dockerfile names it by tag, update.sh pulls the tag and builds from its digest, and each build upgrades the apt packages from the live archive; this replaces the apt snapshot
 - 20261205-02 Nestor cd0ee9154c93 update.sh keeps the image of the last build as gustaw_claude_server:previous for a rollback; --purge does not remove it
+- 20261206-01 Nestor f53f2204ee44 The server gives no reply language: the Agent Broker detects the language of each reply for each agent; this replaces 20261004-05, 20261004-06, 20261004-55, 20261008-17 and 20261117-07
+- 20261207-01 Nestor f52b53c9432c A turn that Claude Code starts itself and that ends with a result text while no command is open gives notice background_result with no command_id
+- 20261207-02 Nestor f52b53c9432c The session is working during a turn that Claude Code starts itself
+- 20261207-03 Nestor f52b53c9432c SESSION_CLOSE_GRACE does not start while a task of Claude Code runs; this changes 20261115-19
+- 20261207-04 Nestor f52b53c9432c While a task of Claude Code runs, the silence limit is the larger of SILENCE_RESTART and BACKGROUND_TASK_LIMIT (8 h), also with no open command
+- 20261207-05 Nestor f52b53c9432c The last background result comes again at the next stream, like the last reply, if no stream got it within REPLY_REPLAY
+- 20261207-06 Opus-5.5 f52b53c9432c The first message of the model with no open command starts a background turn; a message of a subagent does not
+- 20261207-07 Opus-5.5 f52b53c9432c A failed or interrupted background turn, or one without text, gives only a log line

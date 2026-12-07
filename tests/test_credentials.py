@@ -18,7 +18,6 @@ from gustaw_claude_server.git_credential import git_token
 from gustaw_claude_server.jsontypes import JsonObject
 from doubles import FakeSecrets
 from fake_store import FakeChatStore
-from helpers import fake_detector
 
 # The socket in the current folder, the test folder. A Unix socket path has a length limit: the path of tmp_path is too long.
 SOCKET_NAME = "vaultkeeper.sock"
@@ -196,7 +195,7 @@ def helper_env(tmp_path: Path, conf: cfg.ConfigFile) -> dict[str, str]:
     root = tmp_path / "workspaces"
     root.mkdir(exist_ok=True)
     conf.set("server.workspace_root", root.as_posix(), save=False)
-    server = Server(conf, FakeSecrets({"claude_code_token": "oauth"}), FakeChatStore(), detector_factory=fake_detector)
+    server = Server(conf, FakeSecrets({"claude_code_token": "oauth"}), FakeChatStore())
     return server._helper_env()
 
 

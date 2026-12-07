@@ -27,6 +27,10 @@ from claude_agent_sdk import (
     ResultMessage,
     StreamEvent,
     SystemMessage,
+    TaskNotificationMessage,
+    TaskStartedMessage,
+    TaskUpdatedMessage,
+    TERMINAL_TASK_STATUSES,
     TextBlock,
     ToolPermissionContext,
     ToolUseBlock,
@@ -39,7 +43,6 @@ from .jsontypes import JsonObject, JsonValue
 from .catalogue import ChatStoreError, SessionCatalogue, SessionNotFoundError, SessionState, SettingName, iso
 from .settings import EFFORTS
 from .hub import SessionEvents
-from .language import Detect, ReplyLanguage
 from .slash import Slash, names, parse
 from .status import StatusTracker, approval_line
 
@@ -132,7 +135,6 @@ class ProcessContext:
     catalogue: SessionCatalogue
     get: Callable[[str], JsonValue]                         # a value of the configuration
     env: Callable[[], dict[str, str]]                       # the environment of Claude Code
-    detect: Detect                                          # the language detector
     client_factory: Callable[[ClaudeAgentOptions], AgentClient]
     clock: Callable[[], float]
     sleep: Callable[[float], Awaitable[None]]
@@ -142,7 +144,8 @@ class ProcessContext:
 class SessionProcess:
     """The Claude Code process of one session. One command at a time.
 
-    States: no process gives ``idle``. A command gives ``working``.
+    States: no process gives ``idle``. A command gives ``working``. A turn that Claude Code starts itself
+    (a background turn), e.g. after the end of a background task, also gives ``working``.
     ``stopped`` comes only when the watchdog gives up. Then only a command starts the process again.
     """
 
@@ -152,11 +155,9 @@ class SessionProcess:
         self.commands: set[str] | None = None     # the slash commands of the session; None: not known
         self.current: Command | None = None
         self.last_command_id: str | None = None
+        self.background_turn = False               # a turn without a command runs
+        self.background_tasks: set[str] = set()    # the IDs of the tasks of Claude Code that run
         self.claude_session_id: str | None = None
-        # The reply language stays for the life of the server. Only a new Claude chat resets it.
-        self.language = ReplyLanguage(self._str("language.default"),
-                                      lambda: as_float("language.threshold", self._ctx.get("language.threshold")),
-                                      context.detect)
         self._client: AgentClient | None = None
         self._pump_task: asyncio.Task[None] | None = None
         self._opening: asyncio.Task[None] | None = None
@@ -209,8 +210,8 @@ class SessionProcess:
         return self._ctx.hub.stream_count(self.session_id)
 
     def _in_use(self) -> bool:
-        """A stream of the session is open or a command runs."""
-        return self._streams() > 0 or self.current is not None
+        """A stream of the session is open, a command or a background turn runs, or a task of Claude Code runs."""
+        return self._streams() > 0 or self.current is not None or self.background_turn or bool(self.background_tasks)
 
     def _note_session(self, claude_session_id: object) -> bool:
         """Note a Claude session ID of a message. Return True if it is new."""
@@ -219,10 +220,6 @@ class SessionProcess:
         self._seen_session = True
         if claude_session_id == self.claude_session_id:
             return False
-        if self.claude_session_id is not None:
-            # A new Claude chat in the same process, e.g. after /clear. A failed
-            # resume sets no ID before the new chat: the conversation continues for the clients.
-            self.language.reset(self._str("language.default"))
         self.claude_session_id = claude_session_id
         log.info("Session %s: Claude session ID %s", self.session_id, claude_session_id)
         return True
@@ -393,6 +390,8 @@ class SessionProcess:
         """
         client, self._client = self._client, None
         self._generation += 1
+        self.background_turn = False
+        self.background_tasks.clear()          # the tasks end with the process
         pump, self._pump_task = self._pump_task, None
         return client, pump
 
@@ -497,10 +496,10 @@ class SessionProcess:
             if self.commands is not None and slash.name not in self.commands:
                 reply = REPLY_UNKNOWN.format(name=slash.name)
                 log.info("Session %s: slash command %s (%s) refused: %s", self.session_id, command_id, mode, text)
-                log.info("Session %s: reply %s (en): %s", self.session_id, command_id, reply)
+                log.info("Session %s: reply %s: %s", self.session_id, command_id, reply)
                 if state == "stopped":
                     self._set_state("idle")
-                self._ctx.hub.reply(self.session_id, command_id, reply, "en")
+                self._ctx.hub.reply(self.session_id, command_id, reply)
                 self.check_close()
                 return "accepted"
             # A slash command must be the start of the prompt: no voice-mode prefix.
@@ -578,15 +577,20 @@ class SessionProcess:
             return
         await self._process_ended(reason)
 
+    @property
+    def _turn(self) -> bool:
+        """A command or a background turn runs."""
+        return self.current is not None or self.background_turn
+
     def _status(self, text: str | None) -> None:
-        if text and self.current is not None:
+        if text and self._turn:
             self._ctx.hub.status(self.session_id, text)
 
     def _retry(self, data: JsonObject) -> None:
         """A retry of Claude Code: ``status`` ``retry``, or ``activity`` without the number or the delay."""
         text = self._tracker.retry(data.get("attempt"), data.get("max_retries"))
         attempt, delay = data.get("attempt"), data.get("retry_delay_ms")
-        if text is None or self.current is None:
+        if text is None or not self._turn:
             return
         if isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 1 \
                 or isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0:
@@ -596,7 +600,37 @@ class SessionProcess:
         at = datetime.now(UTC) + timedelta(milliseconds=delay)
         self._ctx.hub.retry(self.session_id, text, attempt + 1, iso(at))
 
+    def _start_background_turn(self) -> None:
+        """A message of the model with no command: Claude Code started a turn itself."""
+        if self._turn:
+            return
+        self.background_turn = True
+        self.cancel_close()
+        self._tracker.reset()
+        self._last_text = ""
+        self._auth_failed = False
+        log.info("Session %s: Claude Code starts a turn without a command", self.session_id)
+        self._set_state("working")
+
+    def _track_task(self, message: SystemMessage) -> None:
+        """Keep the IDs of the tasks of Claude Code that run, e.g. background shell commands and subagents."""
+        if isinstance(message, TaskStartedMessage):
+            self.background_tasks.add(message.task_id)
+            log.info("Session %s: task %s starts: %s", self.session_id, message.task_id, message.description)
+            return
+        if not isinstance(message, (TaskNotificationMessage, TaskUpdatedMessage)):
+            return
+        task_id, status = message.task_id, message.status
+        if status not in TERMINAL_TASK_STATUSES or task_id not in self.background_tasks:
+            return
+        self.background_tasks.discard(task_id)
+        log.info("Session %s: task %s ends: %s", self.session_id, task_id, status)
+        if not self.background_tasks:
+            self._after_command()
+
     async def _handle(self, message: Message) -> None:
+        if isinstance(message, (StreamEvent, AssistantMessage)) and message.parent_tool_use_id is None:
+            self._start_background_turn()       # a subagent that runs in the background starts no turn
         if isinstance(message, StreamEvent):
             if self._note_session(message.session_id):
                 await self._bind()
@@ -615,6 +649,7 @@ class SessionProcess:
             if texts and message.parent_tool_use_id is None:
                 self._last_text = "\n".join(texts)
         elif isinstance(message, SystemMessage):
+            self._track_task(message)
             data = message.data or {}
             new = self._note_session(data.get("session_id"))
             if message.subtype == "init" and isinstance(data.get("slash_commands"), list):
@@ -640,8 +675,12 @@ class SessionProcess:
     async def _result(self, message: ResultMessage) -> None:
         command = self.current
         if command is None:
-            log.info("Session %s: a result came with no open command: %s", self.session_id,
-                     (message.result or "")[:200])
+            try:
+                self._publish_background(message)
+            except Exception:  # noqa: BLE001 - e.g. an event that the schema refuses; the session must not stay working
+                log.exception("Session %s: the background result could not be sent", self.session_id)
+            self.background_turn = False
+            self._set_state("idle")
             return
         # The state stays working until the reply is out: a new command gets busy.
         self._clear_current()
@@ -650,6 +689,20 @@ class SessionProcess:
         except Exception:  # noqa: BLE001 - e.g. an event that the schema refuses; the session must not stay working
             log.exception("Session %s: the result of command %s could not be sent", self.session_id, command.id)
         self._set_state("idle")
+
+    def _publish_background(self, message: ResultMessage) -> None:
+        """The result of a turn without a command: notice background_result. A failed turn only gives a log line."""
+        origin = message.origin["kind"] if message.origin else "none"
+        if message.terminal_reason in ABORTED or message.is_error or message.subtype != "success":
+            text = (message.result or "; ".join(message.errors or []) or message.subtype or "error").strip()
+            log.warning("Session %s: a turn without a command (origin %s) failed: %s", self.session_id, origin, text)
+            return
+        text = message.result if message.result else self._last_text
+        if not text.strip():
+            log.info("Session %s: a turn without a command (origin %s) ended with no text", self.session_id, origin)
+            return
+        log.info("Session %s: background result (origin %s): %s", self.session_id, origin, text)
+        self._ctx.hub.notice(self.session_id, "background_result", text)
 
     async def _publish_result(self, command: Command, message: ResultMessage) -> None:
         if message.terminal_reason in ABORTED:
@@ -666,14 +719,12 @@ class SessionProcess:
             if command.slash is not None:
                 # The output of Claude Code commands is English.
                 reply = reply if reply.strip() else REPLY_DONE
-                language = "en"
                 await self._keep_setting(command.slash, reply)
                 if self._ended:
                     return      # a delete or a shutdown came during the write of the tag: send no reply
-            else:
-                language = self.language.update(reply)
-            log.info("Session %s: reply %s (%s): %s", self.session_id, command.id, language, reply)
-            self._ctx.hub.reply(self.session_id, command.id, reply, language)
+            # The Agent Broker gives the language of the reply.
+            log.info("Session %s: reply %s: %s", self.session_id, command.id, reply)
+            self._ctx.hub.reply(self.session_id, command.id, reply)
 
     def _after_command(self) -> None:
         if self.current is not None or self._ended:
