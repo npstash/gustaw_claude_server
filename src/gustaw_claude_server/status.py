@@ -27,6 +27,32 @@ def _words(text: str, count: int) -> str:
     return " ".join(words[:count])
 
 
+_OPEN = "\"'`([{<"
+_CLOSE = "\"'`)]}>,.;:!?"
+_URL = re.compile(r"^[a-z][a-z0-9+.-]*://", re.IGNORECASE)
+
+
+def _speakable_word(word: str) -> str:
+    """A path gives its last part, a URL gives "a link". Other words stay."""
+    core = word.lstrip(_OPEN).rstrip(_CLOSE)
+    if _URL.match(core):
+        short = "a link"
+    elif core.startswith(("/", "~/", "./", "../")) or len(re.findall(r"[/\\]", core)) >= 2:
+        parts = [part for part in re.split(r"[/\\]", core) if part and part not in (".", "..", "~")]
+        if not parts:
+            return word
+        short = parts[-1]
+    else:
+        return word
+    start = len(word) - len(word.lstrip(_OPEN))
+    return word[:start] + short + word[start + len(core):]
+
+
+def speakable(text: str) -> str:
+    """The text with each path shortened to its last part and each URL replaced: a status text is for speech."""
+    return " ".join(_speakable_word(word) for word in text.split())
+
+
 def describe_tool(name: str, data: JsonObject | None) -> str:
     """A few words about one tool call, for example "editing config.yaml"."""
     data = data or {}
@@ -39,8 +65,7 @@ def describe_tool(name: str, data: JsonObject | None) -> str:
     if name == "Read":
         return f"reading {_name(data.get('file_path'))}"
     if name in ("Grep", "Glob"):
-        pattern = _words(str(data.get("pattern", "")), 3)
-        return f"searching for {pattern}" if pattern else "searching files"
+        return "searching files"            # a pattern is not for speech
     if name == "WebSearch":
         return "searching the web"
     if name == "WebFetch":
@@ -122,10 +147,10 @@ class StatusTracker:
             self._block += piece
             if len(self._block.split()) > CUT_WORDS:
                 self._block_sent = True
-                return self._set(_words(self._block, CUT_WORDS))
+                return self._set(_words(speakable(self._block), CUT_WORDS))
             return None
         if kind == "content_block_stop":
             if not self._block_sent and self._block.strip():
                 self._block_sent = True
-                return self._set(_words(self._block, CUT_WORDS))
+                return self._set(_words(speakable(self._block), CUT_WORDS))
         return None

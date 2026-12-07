@@ -25,7 +25,7 @@ from gustaw_claude_server.app import LogForwardHandler, serve
 from gustaw_claude_server.catalogue import ChatInfo, ChatStoreError, Tag, decode_tag
 from gustaw_claude_server.git_credential import answer
 from gustaw_claude_server.session import claude_env, looks_like_auth_failure
-from gustaw_claude_server.status import StatusTracker, approval_line, describe_tool
+from gustaw_claude_server.status import StatusTracker, approval_line, describe_tool, speakable
 from fake_store import FakeChatStore
 from helpers import Behaviour, Event, FakeClient, Harness, Reply, answer_with, field, init, result
 from gustaw_claude_server import logs, messages
@@ -1025,7 +1025,21 @@ def test_status_tracker() -> None:
     assert tracker.retry(2, 10) == "the API failed, retry 2 of 10"
     assert describe_tool("Bash", {"command": "git status --short && echo"}) == "running a command"
     assert describe_tool("mcp__github__create_pr", {}) == "using github"
+    assert describe_tool("Grep", {"pattern": "src/**/*.py"}) == "searching files"
+    assert describe_tool("Glob", {"pattern": "*.md"}) == "searching files"
     assert approval_line("Edit", {"file_path": "C:\\r\\a.py", "old_string": "x"}) == "Approved: Edit C:\\r\\a.py"
+
+
+def test_status_texts_have_no_paths() -> None:
+    assert speakable("Now I edit /opt/gustaw/agent_client.py.") == "Now I edit agent_client.py."
+    assert speakable("Check src/a/b.py and/or c") == "Check b.py and/or c"         # and/or is no path
+    assert speakable("See https://github.com/npstash/x, then") == "See a link, then"
+    assert speakable("(~/repos/x) and ./run.sh") == "(x) and run.sh"
+    assert speakable("C:\\r\\a.py and a / alone") == "a.py and a / alone"
+    tracker = StatusTracker()
+    tracker.stream({"type": "content_block_start", "content_block": {"type": "text"}})
+    tracker.stream({"type": "content_block_delta", "delta": {"type": "text_delta", "text": "I edit /opt/x/client.py now"}})
+    assert tracker.stream({"type": "content_block_stop"}) == "I edit client.py now"
 
 
 def test_auth_pattern() -> None:
