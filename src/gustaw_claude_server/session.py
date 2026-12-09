@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import time
 from collections.abc import Awaitable, Callable, Coroutine
+from pathlib import Path
 from typing import Protocol
 
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
@@ -34,6 +35,7 @@ __all__ = ["AgentClient", "Busy", "SessionManager", "Sessions", "claude_env", "l
 log = logs.get("claude_session")
 watchdog_log = logs.get("watchdog")
 
+SHELL_PREFIX = Path(__file__).resolve().parent / "shell_prefix.sh"   # runs each tool command without the Claude token
 SILENCE_STEP_S = 5.0        # the longest time between two silence checks
 
 
@@ -269,11 +271,13 @@ class Sessions(SessionManager):
 
 
 def claude_env(token: str) -> dict[str, str]:
-    """The environment of Claude Code: the OAuth token.
+    """The environment of Claude Code: the OAuth token, and the shell prefix that removes it from each tool command.
 
+    A tool can still read the token from the environment of the Claude Code process in /proc.
     The environment has no HOME and no CLAUDE_CONFIG_DIR: Claude Code uses the session store of the server.
     """
     return {
         "CLAUDE_CODE_OAUTH_TOKEN": token,
+        "CLAUDE_CODE_SHELL_PREFIX": str(SHELL_PREFIX),
         "CLAUDE_AGENT_SDK_CLIENT_APP": "voice-code/0.1",
     }

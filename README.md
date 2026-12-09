@@ -56,6 +56,7 @@ credentials:
   `vaultkeeper-grants.override.yaml` beside the override file. The container has no vault and no vault tool.
 - Without `credentials.vaultkeeper`, mount the vault and the vault tool with `update.sh --override FILE`.
 - Git in a workspace gets no credentials from the server.
+- Each Bash command, hook and stdio MCP server of Claude Code starts through `shell_prefix.sh` without `CLAUDE_CODE_OAUTH_TOKEN`. A tool can still read the token in `/proc` of the Claude Code process.
 
 See [DESIGN.md](sdd/DESIGN.md), section 8.4.
 
@@ -70,6 +71,7 @@ See [DESIGN.md](sdd/DESIGN.md), section 8.4.
 | `src/gustaw_claude_server/hub.py` | The events of each session, the agent stream and the last reply. |
 | `src/gustaw_claude_server/status.py` | The short status texts and the approval log lines. |
 | `src/gustaw_claude_server/slash.py` | The parser of the slash commands. |
+| `src/gustaw_claude_server/shell_prefix.sh` | The shell prefix of Claude Code: it runs a tool command without the Claude token. |
 | `src/gustaw_claude_server/settings.py` | The configuration: the validators and the keys that apply at restart. |
 | `src/gustaw_claude_server/config.py`, `logs.py`, `secrets_proxy.py`, `messages.py`, `sse.py`, `sysinfo.py` | The configuration file, the logs, the secrets, the message schema, the events and the version. |
 | `src/gustaw_claude_server/dependencies.py`, `secrets_proxy.py` | The lookup of the shareable submodules and the source of the secrets: unchanged copies of the reference code of maya-agent-kit. |

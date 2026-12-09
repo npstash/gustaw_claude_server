@@ -23,7 +23,7 @@ from gustaw_claude_server import settings
 from gustaw_claude_server import workspace as workspace_module
 from gustaw_claude_server.app import LogForwardHandler, serve
 from gustaw_claude_server.catalogue import ChatInfo, ChatStoreError, Tag, decode_tag
-from gustaw_claude_server.session import claude_env, looks_like_auth_failure
+from gustaw_claude_server.session import SHELL_PREFIX, claude_env, looks_like_auth_failure
 from gustaw_claude_server.status import StatusTracker, approval_line, describe_tool, speakable
 from fake_store import FakeChatStore
 from helpers import Behaviour, Event, FakeClient, Harness, Reply, answer_with, field, init, result
@@ -1049,7 +1049,19 @@ def test_auth_pattern() -> None:
 def test_claude_env() -> None:
     env = claude_env("tok")
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
+    assert env["CLAUDE_CODE_SHELL_PREFIX"] == str(SHELL_PREFIX)
     assert not [key for key in env if key.startswith("GIT_") or key.startswith("GUSTAW_CLAUDE_SERVER_")]
+
+
+def test_shell_prefix_runs_the_command_without_the_claude_token() -> None:
+    import os
+    import subprocess
+
+    env = {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": "tok", "OTHER_VALUE": "kept"}
+    command = 'printenv CLAUDE_CODE_OAUTH_TOKEN || echo "unset"; printenv OTHER_VALUE; [[ 1 == 1 ]] && echo bash'
+    result = subprocess.run([str(SHELL_PREFIX), command], env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["unset", "kept", "bash"]
 
 
 def test_committed_configuration_loads() -> None:

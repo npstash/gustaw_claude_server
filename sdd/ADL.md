@@ -170,3 +170,4 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261209-01 Nestor 7ae1330ae6ba Git in the workspaces gets no credentials from the server; the git credential helper is removed
 - 20261209-02 Nestor 7ae1330ae6ba Claude Code starts with CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1, so that its tools do not get the Claude token
 - 20261209-03 Nestor c58c44e4929c Claude Code starts without CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: the scrub needs bubblewrap, and bubblewrap cannot make namespaces in the container
+- 20261209-04 Nestor 5b8109c41f25 Claude Code starts each tool command through a shell prefix that removes CLAUDE_CODE_OAUTH_TOKEN from its environment
