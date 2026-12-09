@@ -1148,6 +1148,6 @@ def test_shutdown_ends_each_task(root: Path) -> None:
 
 
 def test_environment_of_claude_code_has_no_home(tmp_path: Path) -> None:
-    env = claude_env("token", tmp_path / "helper.py", "/usr/bin/python3", {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path)})
+    env = claude_env("token")
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "token"
     assert "HOME" not in env and "CLAUDE_CONFIG_DIR" not in env

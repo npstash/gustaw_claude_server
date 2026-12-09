@@ -20,7 +20,7 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
-    # The secrets without a vault: GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN and GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE.
+    # The secret without a vault: GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN.
     env_file:
       - path: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw_claude_server/gustaw_claude_server.env
         required: false

@@ -6,9 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import signal
-import sys
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -25,10 +23,9 @@ from . import settings
 from .api import Api
 from .catalogue import Catalogue, ChatStore, ChatStoreError, SdkChatStore
 from .hub import AgentEvents, EventHub
-from .session import GIT_TOKEN_FILE_ENV, VAULT_HOME_ENV, VAULTKEEPER_ENV, AgentClient, Sessions, claude_env
+from .session import AgentClient, Sessions, claude_env
 
 log = logs.get("api")
-HELPER = Path(__file__).resolve().parent / "git_credential.py"
 SHUTDOWN_FLUSH_S = 0.2      # the time that the agent streams get to write the stop notice
 
 
@@ -113,13 +110,11 @@ class Server:
         client_factory: Callable[[ClaudeAgentOptions], AgentClient] | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         git_folder: Path = settings.PROJECT,
-        helper_env: Callable[[], dict[str, str]] | None = None,
     ):
         self.config = config
         self.values = cfg.StartValues(config, settings.applies_at_restart)
         self.secrets = secrets
         self.version = sysinfo.version(git_folder)
-        self._helper_env = helper_env if helper_env is not None else self._find_helper_env
         self.hub = EventHub(lambda: config.get_float("server.reply_replay_s"))
         # The catalogue logs an ERROR if WORKSPACE_ROOT is not usable.
         self.catalogue = Catalogue(store, self.values.get_str("server.workspace_root"), defaults=lambda: (
@@ -132,22 +127,8 @@ class Server:
         self._exit: asyncio.Future[int] | None = None
         self.port: int | None = None
 
-    def _find_helper_env(self) -> dict[str, str]:
-        """The source of the GitHub token for the git credential helper.
-
-        With a vault: the socket of vaultkeeper, else the vault home. Without a vault: the path of the token file.
-        """
-        vault_name = self.values.get("credentials.vault", None)
-        if vault_name:
-            socket_path = self.values.get("credentials.vaultkeeper", None)
-            if socket_path:
-                return {VAULTKEEPER_ENV: cfg.as_str("credentials.vaultkeeper", socket_path)}
-            return {VAULT_HOME_ENV: str(dependencies.find(cfg.as_str("credentials.vault", vault_name), settings.PROJECT))}
-        file = os.environ.get(GIT_TOKEN_FILE_ENV)
-        return {GIT_TOKEN_FILE_ENV: file} if file else {}
-
     def _claude_env(self) -> dict[str, str]:
-        return claude_env(self.secrets.get_secret("claude_code_token"), HELPER, sys.executable, self._helper_env())
+        return claude_env(self.secrets.get_secret("claude_code_token"))
 
     def uptime_s(self) -> int:
         return sysinfo.uptime_s()

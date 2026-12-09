@@ -34,19 +34,16 @@ The workspace of a session is the folder `server.workspace_root` or a folder dir
 
 ## Secrets
 
-Without a vault, give the secrets in `gustaw_claude_server.env` of the configuration folder, mode 600:
+Without a vault, give the secret in `gustaw_claude_server.env` of the configuration folder, mode 600:
 
 ```
 GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN=<token of claude setup-token>
-GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE=<file with the GitHub token, inside a mounted folder>
 ```
 
-With a vault, set `credentials.vault` in `local.yaml`, e.g. `vault-gustaw_claude_server`. Give the vault entry of each secret in
+With a vault, set `credentials.vault` in `local.yaml`, e.g. `vault-gustaw_claude_server`. Give the vault entry of the secret in
 `local.yaml` too. The project names no vault entry:
 
 ```yaml
-claude:
-  git_credentials: {entry: "<vault entry of the GitHub token>"}
 credentials:
   vault: vault-gustaw_claude_server
   vaultkeeper: /run/gustaw/vaultkeeper.sock
@@ -54,10 +51,12 @@ credentials:
     claude_code_token: {entry: "<vault entry of the Claude token>"}
 ```
 
-- With `credentials.vaultkeeper`, the server and the git credential helper get each secret from the daemon vaultkeeper
+- With `credentials.vaultkeeper`, the server gets each secret from the daemon vaultkeeper
   of the host. Mount `/run/gustaw` read-only with `update.sh --override FILE`. Grant each vault entry in
   `vaultkeeper-grants.override.yaml` beside the override file. The container has no vault and no vault tool.
 - Without `credentials.vaultkeeper`, mount the vault and the vault tool with `update.sh --override FILE`.
+- Git in a workspace gets no credentials from the server.
+- Claude Code starts its tools without the credentials of its environment (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`).
 
 See [DESIGN.md](sdd/DESIGN.md), section 8.4.
 
@@ -73,7 +72,6 @@ See [DESIGN.md](sdd/DESIGN.md), section 8.4.
 | `src/gustaw_claude_server/status.py` | The short status texts and the approval log lines. |
 | `src/gustaw_claude_server/slash.py` | The parser of the slash commands. |
 | `src/gustaw_claude_server/settings.py` | The configuration: the validators and the keys that apply at restart. |
-| `src/gustaw_claude_server/git_credential.py` | The git credential helper of the workspaces. |
 | `src/gustaw_claude_server/config.py`, `logs.py`, `secrets_proxy.py`, `messages.py`, `sse.py`, `sysinfo.py` | The configuration file, the logs, the secrets, the message schema, the events and the version. |
 | `src/gustaw_claude_server/dependencies.py`, `secrets_proxy.py` | The lookup of the shareable submodules and the source of the secrets: unchanged copies of the reference code of maya-agent-kit. |
 | `Dockerfile`, `compose.yaml`, `prepare.sh`, `update.sh` | The image, the container, the deploy folder and the update on the host. |

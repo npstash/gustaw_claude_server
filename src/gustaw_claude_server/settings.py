@@ -67,7 +67,6 @@ VALIDATORS: dict[str, cfg.Validator] = {
     "server.reply_replay_s": cfg.number_range(0),
     "server.workspace_root": _non_empty_string,
     "server.session_close_grace_s": cfg.number_range(0),
-    "claude.git_credentials": cfg.secret_ref,
     "claude.permission_mode": cfg.one_of("default", "acceptEdits", "plan", "bypassPermissions",
                                          "dontAsk", "auto"),
     "claude.voice_mode_prefix": lambda v: None,

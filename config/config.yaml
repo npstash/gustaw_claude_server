@@ -14,7 +14,6 @@ server:
   session_close_grace_s: 60  # SESSION_CLOSE_GRACE: the process of a session with no stream and no command ends after this time
 
 claude:
-  git_credentials: {key: token, env: GUSTAW_CLAUDE_SERVER_GIT_TOKEN}  # the vault entry is in local.yaml; without a vault: only GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE
   permission_mode: auto
   models: [opus, sonnet, haiku]   # the models that a session can use: aliases or full model IDs
   default_model: opus        # DEFAULT_MODEL: the starting value of a client; it does not change a session

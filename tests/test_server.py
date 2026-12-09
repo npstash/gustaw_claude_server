@@ -23,7 +23,6 @@ from gustaw_claude_server import settings
 from gustaw_claude_server import workspace as workspace_module
 from gustaw_claude_server.app import LogForwardHandler, serve
 from gustaw_claude_server.catalogue import ChatInfo, ChatStoreError, Tag, decode_tag
-from gustaw_claude_server.git_credential import answer
 from gustaw_claude_server.session import claude_env, looks_like_auth_failure
 from gustaw_claude_server.status import StatusTracker, approval_line, describe_tool, speakable
 from fake_store import FakeChatStore
@@ -1048,75 +1047,10 @@ def test_auth_pattern() -> None:
 
 
 def test_claude_env() -> None:
-    env = claude_env("tok", settings.PROJECT / "src" / "x.py", "/usr/bin/python3")
+    env = claude_env("tok")
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
-    assert env["GIT_CONFIG_COUNT"] == "2" and env["GIT_CONFIG_VALUE_0"] == ""
-    assert env["GIT_CONFIG_VALUE_1"].startswith('!"/usr/bin/python3" "')
-    assert "GUSTAW_CLAUDE_SERVER_VAULT_HOME" not in env and "GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE" not in env
-    env = claude_env("tok", Path("/h.py"), "py", {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": "/vault"})
-    assert env["GUSTAW_CLAUDE_SERVER_VAULT_HOME"] == "/vault"
-
-
-def test_git_credential_helper(tmp_path: Path) -> None:
-    local = tmp_path / "local.yaml"
-    local.write_text('claude:\n  git_credentials: {entry: "GitHub test 01"}\n', encoding="utf-8")
-    conf = settings.load(local_path=local)
-    out = io.StringIO()
-    code = answer("get", io.StringIO("protocol=https\nhost=github.com\n\n"), out, conf, lambda c: "ghp_token")
-    assert code == 0
-    assert out.getvalue() == "username=x-access-token\npassword=ghp_token\n"
-    assert answer("store", io.StringIO("protocol=https\n\n"), io.StringIO(), conf) == 0
-    log_text = (tmp_path / "server.log").read_text(encoding="utf-8")
-    assert "GitHub test 01" in log_text and "ghp_token" not in log_text
-
-
-def test_git_credential_helper_runs_as_a_script() -> None:
-    import subprocess
-    import sys
-
-    helper = settings.PROJECT / "src" / "gustaw_claude_server" / "git_credential.py"
-    result = subprocess.run([sys.executable, str(helper), "store"], input="protocol=https\nhost=github.com\n\n",
-                            capture_output=True, text=True, timeout=60, cwd="/")
-    assert result.returncode == 0, result.stderr
-
-
-def test_git_token_without_a_vault_reads_only_the_file(tmp_path: Path) -> None:
-    from gustaw_claude_server.git_credential import git_token
-    from gustaw_claude_server.secrets_proxy import SecretError
-
-    conf = settings.load(local_path=None)
-    file = tmp_path / "git-token"
-    file.write_text("ghp_file\n", encoding="utf-8")
-    assert git_token(conf, {"GUSTAW_CLAUDE_SERVER_GIT_TOKEN_FILE": str(file)}) == "ghp_file"
-    with pytest.raises(SecretError):
-        git_token(conf, {"GUSTAW_CLAUDE_SERVER_GIT_TOKEN": "ghp_value"})
-
-
-def test_git_token_with_a_vault_uses_the_vault_home_of_the_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gustaw_claude_server import dependencies, secrets_proxy
-    from gustaw_claude_server.git_credential import git_token
-
-    class Credential:
-        def __init__(self, values: dict[str, str]):
-            self._values = values
-
-        def secrets(self) -> dict[str, str]:
-            return self._values
-
-    opened: list[tuple[str, Path]] = []
-
-    def get_credential(system: str, vault_home: Path) -> Credential:
-        opened.append((system, vault_home))
-        return Credential({"token": "ghp_vault"})
-
-    local = tmp_path / "local.yaml"
-    local.write_text('claude:\n  git_credentials: {entry: "GitHub test 01"}\n', encoding="utf-8")
-    conf = settings.load(local_path=local)
-    conf.set("credentials.vault", "vault-gustaw_claude_server")
-    monkeypatch.setattr(secrets_proxy, "load_get_credential", lambda tool: get_credential)
-    monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
-    assert git_token(conf, {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "home")}) == "ghp_vault"
-    assert opened == [("GitHub test 01", tmp_path / "home")]
+    assert env["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
+    assert not [key for key in env if key.startswith("GIT_") or key.startswith("GUSTAW_CLAUDE_SERVER_")]
 
 
 def test_committed_configuration_loads() -> None:

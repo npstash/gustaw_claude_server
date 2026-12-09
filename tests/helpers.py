@@ -27,7 +27,6 @@ server:
   workspace_root: "{root}"
   session_close_grace_s: 60
 claude:
-  git_credentials: {{entry: "GitHub test 01", key: token}}
   permission_mode: auto
   models: [opus, sonnet, haiku]
   default_model: opus
@@ -151,8 +150,7 @@ class Harness:
         for key, value in config_changes.items():
             self.config.set(key.replace("__", "."), value)
         self.server = Server(self.config, FakeSecrets({"claude_code_token": "oauth-token"}), self.store,
-                             client_factory=lambda options: FakeClient(options, self.behaviour),
-                             helper_env=lambda: {"GUSTAW_CLAUDE_SERVER_VAULT_HOME": str(tmp_path / "vault-home")})
+                             client_factory=lambda options: FakeClient(options, self.behaviour))
         # An agent stream from before the start: it gets the log lines of the start.
         self.start_log: Subscriber = self.server.hub.subscribe_agent()
         self._task: asyncio.Task[int] | None = None
