@@ -1049,7 +1049,6 @@ def test_auth_pattern() -> None:
 def test_claude_env() -> None:
     env = claude_env("tok")
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
-    assert env["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
     assert not [key for key in env if key.startswith("GIT_") or key.startswith("GUSTAW_CLAUDE_SERVER_")]
 
 

@@ -56,7 +56,6 @@ credentials:
   `vaultkeeper-grants.override.yaml` beside the override file. The container has no vault and no vault tool.
 - Without `credentials.vaultkeeper`, mount the vault and the vault tool with `update.sh --override FILE`.
 - Git in a workspace gets no credentials from the server.
-- Claude Code starts its tools without the credentials of its environment (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`).
 
 See [DESIGN.md](sdd/DESIGN.md), section 8.4.
 

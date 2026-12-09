@@ -169,3 +169,4 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261207-09 Nestor 6bedc2fe9356 A status text shows no command line, search pattern, path or URL: a search gives "searching files"; in a text block, a path gives its last part and a URL gives "a link"
 - 20261209-01 Nestor 7ae1330ae6ba Git in the workspaces gets no credentials from the server; the git credential helper is removed
 - 20261209-02 Nestor 7ae1330ae6ba Claude Code starts with CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1, so that its tools do not get the Claude token
+- 20261209-03 Nestor c58c44e4929c Claude Code starts without CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: the scrub needs bubblewrap, and bubblewrap cannot make namespaces in the container

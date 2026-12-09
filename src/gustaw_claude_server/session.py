@@ -271,12 +271,9 @@ class Sessions(SessionManager):
 def claude_env(token: str) -> dict[str, str]:
     """The environment of Claude Code: the OAuth token.
 
-    CLAUDE_CODE_SUBPROCESS_ENV_SCRUB removes the credentials from the environment of each process that Claude Code
-    starts, e.g. a Bash command, a hook or an MCP server. Claude Code keeps the token for its own API calls.
     The environment has no HOME and no CLAUDE_CONFIG_DIR: Claude Code uses the session store of the server.
     """
     return {
         "CLAUDE_CODE_OAUTH_TOKEN": token,
-        "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
         "CLAUDE_AGENT_SDK_CLIENT_APP": "voice-code/0.1",
     }
