@@ -1,26 +1,12 @@
-"""Test doubles: secrets in memory and a reader of the event stream of the agent API."""
+"""Test doubles: a reader of the event stream of the agent API."""
 from __future__ import annotations
 
 import codecs
 import json
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from typing import Protocol
 
 from gustaw_claude_server.jsontypes import JsonValue
-from gustaw_claude_server.secrets_proxy import SecretError, Secrets
-
-
-class FakeSecrets(Secrets):
-    """Secrets in memory."""
-
-    def __init__(self, values: Mapping[str, str]):
-        self._values = dict(values)
-
-    def get_secret(self, name: str) -> str:
-        try:
-            return self._values[name]
-        except KeyError:
-            raise SecretError(f"no secret '{name}'") from None
 
 
 class ByteStream(Protocol):

@@ -7,8 +7,6 @@ from __future__ import annotations
 import os
 from pathlib import Path, PurePosixPath
 
-from .dependencies import DependencyError, repo_root
-
 ROOT_NAME = "."     # the relative form of the root itself
 
 
@@ -38,13 +36,14 @@ def _git_root(path: Path) -> Path | None:
 def system_root(start: Path) -> Path | None:
     """Give the folder of the system that holds ``start``, or None.
 
-    It is the first folder upwards with ``.git`` or ``dependencies.txt``. The image has no
-    ``.git``. There, ``dependencies.txt`` marks the folder of the system.
+    It is the first folder upwards with ``.git`` or ``pyproject.toml``. The image has no
+    ``.git``. There, ``pyproject.toml`` marks the folder of the system.
     """
-    try:
-        return repo_root(start)
-    except DependencyError:
-        return None
+    start = start.resolve()
+    for folder in (start, *start.parents):
+        if (folder / ".git").exists() or (folder / "pyproject.toml").is_file():
+            return folder
+    return None
 
 
 OWN_CLONE = system_root(Path(__file__).resolve().parent)    # the clone of the system; tests change it

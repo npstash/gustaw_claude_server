@@ -9,13 +9,15 @@ from pathlib import Path
 
 import aiohttp
 from claude_agent_sdk import Message
+from maya_auth import CredentialStore, FakeSecret
 
 from gustaw_claude_server import messages, settings
 from gustaw_claude_server.app import Server
 from gustaw_claude_server.hub import Subscriber
 from fake_sdk import Behaviour, FakeClient, init, result, text, tool  # noqa: F401 - names of the tests
 from gustaw_claude_server.jsontypes import JsonObject, JsonValue
-from doubles import FakeSecrets, read_events
+from gustaw_claude_server.settings import Credentials, SecretName, SecretRef
+from doubles import read_events
 from fake_store import FakeChatStore
 
 CONFIG = """\
@@ -44,11 +46,20 @@ logging:
     claude_session: INFO
     watchdog: INFO
 credentials:
-  vault: vault-gustaw_claude_server
-  vaultkeeper: ""
+  vault: vault-example
+  socket: ""
   secrets:
-    claude_code_token: {{entry: "Claude test 01", key: token}}
+    claude_code_token: {{system: "Example Claude 01", key: token, env: GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN}}
 """
+
+# The secrets of the tests. The system names are invented. The fake credential store stands for the credential daemon.
+CREDENTIALS = Credentials(vault="vault-example", socket="", secrets={
+    SecretName.CLAUDE_CODE_TOKEN: SecretRef(system="Example Claude 01", key="token",
+                                            env="GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN"),
+})
+TOKEN = "oauth-token"
+FAKE_SECRETS = [FakeSecret(vault=CREDENTIALS.vault, system=CREDENTIALS.secrets[SecretName.CLAUDE_CODE_TOKEN].system,
+                           key=CREDENTIALS.secrets[SecretName.CLAUDE_CODE_TOKEN].key, value=TOKEN)]
 
 Event = tuple[str, JsonObject]        # an event of a stream: (type, body)
 Reply = tuple[int, JsonObject]        # an answer of the API: (status, body); {} for an empty body
@@ -129,13 +140,13 @@ class Stream:
 class Harness:
     """A running server with a fake Claude, a fake session store, a temporary workspace root and an HTTP client.
 
-    ``root`` is the workspace root. A test that gives ``None`` gets a folder in ``tmp_path``.
+    ``secrets`` is the credential store of the test process. ``root`` is the workspace root. A test that gives
+    ``None`` gets a folder in ``tmp_path``.
     ``config_changes`` use ``__`` for ``.`` in a key.
     """
 
-    def __init__(self, tmp_path: Path, behaviour: Behaviour | None = None, root: Path | None = None,
-                 store: FakeChatStore | None = None, **config_changes: JsonValue):
-        messages.set_start(settings.PROJECT)
+    def __init__(self, tmp_path: Path, secrets: CredentialStore, behaviour: Behaviour | None = None,
+                 root: Path | None = None, store: FakeChatStore | None = None, **config_changes: JsonValue):
         self.tmp = tmp_path
         (tmp_path / ".git").mkdir(exist_ok=True)     # the pytest folders are in a submodule: a git folder ends the search
         self.root = root if root is not None else tmp_path / "workspaces"
@@ -149,7 +160,7 @@ class Harness:
         self.config = settings.load(conf_file, None)
         for key, value in config_changes.items():
             self.config.set(key.replace("__", "."), value)
-        self.server = Server(self.config, FakeSecrets({"claude_code_token": "oauth-token"}), self.store,
+        self.server = Server(self.config, secrets, self.store,
                              client_factory=lambda options: FakeClient(options, self.behaviour))
         # An agent stream from before the start: it gets the log lines of the start.
         self.start_log: Subscriber = self.server.hub.subscribe_agent()

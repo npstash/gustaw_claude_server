@@ -128,11 +128,11 @@ def test_root_in_a_repository_or_worktree(tmp_path: Path) -> None:
 
 
 def test_system_root_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The image has no .git. The file dependencies.txt marks the folder of the system."""
+    """The image has no .git. The file pyproject.toml marks the folder of the system."""
     system = tmp_path / "image" / "projects" / "gustaw" / "gustaw_claude_server"
     source = system / "src"
     source.mkdir(parents=True)
-    (system / "dependencies.txt").write_text("")
+    (system / "pyproject.toml").write_text("")
     assert system_root(source) == system
     monkeypatch.setattr(workspace_module, "OWN_CLONE", system_root(source))
     with pytest.raises(WorkspaceRootError, match="clone of the system"):

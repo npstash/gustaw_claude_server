@@ -1,9 +1,10 @@
 # Docker Compose of the Claude server. Portable: this file holds no host value.
 # prepare.sh copies this file into the deploy folder ${HOME}/containers/gustaw_claude_server/ and writes .env beside it.
-# update.sh builds the image gustaw_claude_server:latest. The process runs as HOST_UID:HOST_GID of .env: the service user
-# of the host (SERVICE_USER of config/service.env beside the override file), else the user of prepare.sh.
+# The release gustaw_claude_server-vX.Y.Z replaces <version> with its version. The process runs as HOST_UID:HOST_GID
+# of .env: the service user of the host (SERVICE_USER of config/service.env beside the override file), else the user
+# of prepare.sh.
 # The rootfs is read-only. HOME and /tmp are tmpfs; the folders below HOME are host folders.
-# A host adds the socket of vaultkeeper or a vault with compose.override.yaml.
+# A host mounts /run/gustaw read-only with compose.override.yaml: the socket of the credential daemon.
 # The server uses the host network. Its port is SERVER_PORT (default 38444). The Agent Broker restarts
 # the container by its name.
 name: gustaw_claude_server
@@ -11,7 +12,7 @@ name: gustaw_claude_server
 services:
   server:
     container_name: gustaw_claude_server
-    image: gustaw_claude_server:latest
+    image: ghcr.io/npstash/gustaw_claude_server:<version>
     network_mode: host
     restart: unless-stopped
     init: true
@@ -20,7 +21,7 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
-    # The secret without a vault: GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN.
+    # The secret that the credential daemon does not give: GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN.
     env_file:
       - path: ${HOST_CONFIG_HOME:?run prepare.sh}/gustaw_claude_server/gustaw_claude_server.env
         required: false

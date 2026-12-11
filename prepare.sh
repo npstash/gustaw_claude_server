@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Prepare the deployment of the Claude server.
 #   prepare.sh                     make the host folders, copy compose.yaml into the deploy folder, write .env beside it
-#   prepare.sh --override FILE     also copy FILE as compose.override.yaml, and write the folders of the vault into .env
+#   prepare.sh --override FILE     also copy FILE as compose.override.yaml
 #   prepare.sh --dry-run ...       print the steps; change nothing
 # Run it as the user that deploys, not as root. The deploy folder is in the home of this user.
 # Service user: SERVICE_USER of config/service.env in the folder of FILE. The process then runs as the service user,
 # and the host folders are the XDG folders of the service user. sudo -u makes its folders and files.
 # Without a service user, the process runs as the user that deploys, with the XDG folders of this user.
-# Grants files: hostops-grants.yaml and vaultkeeper-grants.yaml of the project, and each .override.yaml of the folder
-# of FILE. The script replaces each ${NAME} with its value in .env and writes them into the deploy folder, mode 644.
+# Grants files: hostops-grants.yaml and maya-auth-vaultkeeper-daemon-grants.yaml of the project, and each
+# .override.yaml of the folder of FILE. The script replaces each ${NAME} with its value in .env and writes them into
+# the deploy folder, mode 644.
 # The script changes no host folder or file that exists. It replaces the files of the deploy folder.
 # The operator values are in config.env of the configuration folder, one KEY=VALUE in each line:
 #   GUSTAW_CLAUDE_SERVER_WORKSPACES   the absolute host folder of the workspaces (default: workspaces/ of the data folder)
@@ -17,12 +18,9 @@ set -euo pipefail
 
 SERVICE="gustaw_claude_server"
 APP_FOLDER="gustaw_claude_server"
-VAULT="vault-gustaw_claude_server"
-MAYA="maya-agent-kit"
 # The daemons of the host that read a grants file of the deploy folder.
-DAEMONS="hostops vaultkeeper"
+DAEMONS="hostops maya-auth-vaultkeeper-daemon"
 PROJECT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOOKUP="$PROJECT/src/gustaw_claude_server/dependencies.py"
 
 fail() { echo "prepare: $*" >&2; exit 1; }
 
@@ -79,12 +77,6 @@ fi
 GUSTAW_CLAUDE_SERVER_WORKSPACES="${GUSTAW_CLAUDE_SERVER_WORKSPACES:-$DATA_DIR/workspaces}"
 [[ "$GUSTAW_CLAUDE_SERVER_WORKSPACES" == /* ]] || fail "GUSTAW_CLAUDE_SERVER_WORKSPACES must be an absolute path"
 VARS="HOST_UID HOST_GID HOST_CONFIG_HOME HOST_DATA_HOME HOST_STATE_HOME GUSTAW_CLAUDE_SERVER_WORKSPACES"
-
-if [[ -n "$override" ]]; then
-    VAULT_DIR="$(python3 "$LOOKUP" "$VAULT" "$PROJECT")" || fail "the vault $VAULT is not found"
-    VAULT_TOOL_DIR="$(python3 "$LOOKUP" "$MAYA" "$PROJECT")/tools/auth" || fail "$MAYA is not found"
-    VARS="$VARS VAULT_DIR VAULT_TOOL_DIR"
-fi
 
 as_owner mkdir -p \
     "$HOST_CONFIG_HOME/$APP_FOLDER" \

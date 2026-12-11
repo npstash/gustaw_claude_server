@@ -13,9 +13,10 @@ from pathlib import Path
 
 from aiohttp import web
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+from maya_auth import CredentialStore, CredentialStoreError, CredentialStoreFactory
 
 from . import config as cfg
-from . import dependencies, logs, messages, secrets_proxy, sysinfo
+from . import logs, messages, sysinfo
 from .config import as_str
 from .jsontypes import JsonValue
 
@@ -24,6 +25,7 @@ from .api import Api
 from .catalogue import Catalogue, ChatStore, ChatStoreError, SdkChatStore
 from .hub import AgentEvents, EventHub
 from .session import AgentClient, Sessions, claude_env
+from .settings import Credentials, SecretName
 
 log = logs.get("api")
 SHUTDOWN_FLUSH_S = 0.2      # the time that the agent streams get to write the stop notice
@@ -98,13 +100,14 @@ class LogForwardHandler(logging.Handler):
 class Server:
     """The Claude server. It implements ``api.ServerPort``.
 
+    ``secrets`` is the credential store, preloaded with each secret of ``credentials``.
     ``store`` is the session store of Claude Code. The other parameters are for tests.
     """
 
     def __init__(
         self,
         config: cfg.ConfigFile,
-        secrets: secrets_proxy.Secrets,
+        secrets: CredentialStore,
         store: ChatStore,
         *,
         client_factory: Callable[[ClaudeAgentOptions], AgentClient] | None = None,
@@ -128,7 +131,7 @@ class Server:
         self.port: int | None = None
 
     def _claude_env(self) -> dict[str, str]:
-        return claude_env(self.secrets.get_secret("claude_code_token"))
+        return claude_env(read_secret(self.secrets, settings.credentials(self.values), SecretName.CLAUDE_CODE_TOKEN))
 
     def uptime_s(self) -> int:
         return sysinfo.uptime_s()
@@ -189,10 +192,24 @@ class Server:
             logs.remove_handler(forward)
 
 
-def open_server_secrets(conf: cfg.ConfigFile) -> secrets_proxy.Secrets:
-    """The secrets of the server: from vaultkeeper, from the vault or from the environment (``credentials``)."""
-    return secrets_proxy.open_secrets(
-        settings.credentials(conf), lambda name: dependencies.find(name, settings.PROJECT))
+def preload(store: CredentialStore, creds: Credentials) -> None:
+    """Preload each secret of ``creds`` into ``store``. A missing secret raises SecretNotFoundError."""
+    with store.preload() as block:
+        for ref in creds.secrets.values():
+            block.read(vault=creds.vault, system=ref.system, key=ref.key, env=ref.env)
+
+
+def read_secret(store: CredentialStore, creds: Credentials, name: SecretName) -> str:
+    """The value of the secret ``name`` of ``creds``."""
+    ref = creds.secrets[name]
+    return store.get_secret(vault=creds.vault, system=ref.system, key=ref.key)
+
+
+def open_store(creds: Credentials) -> CredentialStore:
+    """The credential store of the process, preloaded with each secret of ``creds``."""
+    store = CredentialStoreFactory.default(socket=creds.socket)
+    preload(store, creds)
+    return store
 
 
 async def serve(server: Server) -> int:
@@ -211,18 +228,17 @@ def main() -> int:
         logs.get("api").error("Configuration: %s", exc)
         return 1
     logs.setup(conf.get_str_map("logging.levels"), settings.LOG_FILE, settings.COMPONENTS)
-    messages.set_start(settings.PROJECT)
     log.info("Claude server starts, version %s", sysinfo.version(settings.PROJECT))
     try:
         messages.schema()       # each message check needs it
     except (ValueError, OSError) as exc:    # also SchemaNotFoundError and a JSON error
-        log.error("The schema of the Agent Broker does not load: %s. Run setup.sh to check out the Agent Broker.", exc)
+        log.error("The schema of the Agent Broker does not load: %s", exc)
         return 1
     try:
-        secrets = open_server_secrets(conf)
+        secrets = open_store(settings.credentials(conf))
         # HOME is the home folder of Claude Code. compose.yaml mounts its session store there.
         store = SdkChatStore(Path.home())
-    except (secrets_proxy.SecretError, OSError, ChatStoreError) as exc:
+    except (cfg.ConfigError, CredentialStoreError, OSError, ChatStoreError) as exc:
         log.error("Start failed: %s", exc)
         return 1
     server = Server(conf, secrets, store)

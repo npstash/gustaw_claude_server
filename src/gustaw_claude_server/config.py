@@ -112,7 +112,7 @@ class ConfigFile:
     With ``local_path``, ``set`` writes only the local file; the default file is read only.
     ``unknown_keys`` lists the local keys that the default file does not have; they are
     not used. A local file can add a field to a mapping value that has a validator, e.g. the
-    vault entry of a secret reference. ``validators`` maps a dotted key to a function that raises ConfigError
+    system of a secret reference. ``validators`` maps a dotted key to a function that raises ConfigError
     for a value that is not permitted.
 
     ``get`` gives a value of any type. ``get_str``, ``get_int``, ``get_float``, ``get_list`` and
@@ -153,7 +153,7 @@ class ConfigFile:
         """The parent mapping and the name of a new field of a mapping value, or None.
 
         A mapping value is a mapping with a validator, e.g. a secret reference. A local file can add a
-        field to it, e.g. the vault entry. The validator then checks the merged mapping.
+        field to it, e.g. the system. The validator then checks the merged mapping.
         """
         parent, _, last = key.rpartition(".")
         if parent not in self.validators:
@@ -392,9 +392,11 @@ def log_level(value: JsonValue) -> None:
 
 
 def secret_ref(value: JsonValue) -> None:
-    """A secret reference: the vault entry and its key, and the environment variable."""
-    fields = ("entry", "key", "env")
-    if not (isinstance(value, dict) and value and set(value) <= set(fields)
-            and all(isinstance(v, str) and v for v in value.values())
-            and ("env" in value or {"entry", "key"} <= set(value))):
-        raise ConfigError("a secret reference must be {entry: <vault entry>, key: <secret name>, env: <variable>}")
+    """A secret reference: the system in the vault and its key, and the environment variable.
+
+    The committed configuration has an empty system: the local file of the host gives it.
+    """
+    fields = {"system", "key", "env"}
+    if not (isinstance(value, dict) and set(value) == fields and all(isinstance(v, str) for v in value.values())
+            and value["key"] and value["env"]):
+        raise ConfigError("a secret reference must be {system: <system>, key: <secret key>, env: <variable>}")

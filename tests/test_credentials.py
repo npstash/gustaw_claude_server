@@ -1,77 +1,31 @@
-"""Tests of the sources of the secrets: the vault entries in local.yaml, vaultkeeper, the vault and the environment."""
+"""Tests of the secrets: the credentials section of local.yaml and the credential store of maya-auth.
+
+The system names are invented. The fake store of the fixture ``credential_store`` stands for the credential daemon
+and the vault.
+"""
 from __future__ import annotations
 
-import json
-import re
-import socket
-import threading
-from collections.abc import Iterator, Mapping
+import dataclasses
 from pathlib import Path
 
 import pytest
+from maya_auth import CredentialStore, SecretNotFoundError
 
 from gustaw_claude_server import app as app_module
 from gustaw_claude_server import config as cfg
-from gustaw_claude_server import dependencies, secrets_proxy, settings
-from gustaw_claude_server.app import Server
-from gustaw_claude_server.jsontypes import JsonObject
-from doubles import FakeSecrets
-from fake_store import FakeChatStore
+from gustaw_claude_server import logs, settings
+from gustaw_claude_server.settings import Credentials, SecretName
+from helpers import CREDENTIALS, TOKEN
 
-# The socket in the current folder, the test folder. A Unix socket path has a length limit: the path of tmp_path is too long.
-SOCKET_NAME = "vaultkeeper.sock"
-SOCKET = f"/proc/self/cwd/{SOCKET_NAME}"
-
-
-class FakeVaultkeeper:
-    """A fake daemon vaultkeeper on a Unix socket: one JSON line for each request, one JSON line for each response.
-
-    ``systems`` maps a (vault, system) pair to its secrets. Each other pair gets the error not-granted.
-    ``requests`` records each request.
-    """
-
-    def __init__(self, path: Path, systems: Mapping[tuple[str, str], Mapping[str, str]]):
-        self.systems = dict(systems)
-        self.requests: list[JsonObject] = []
-        self._server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._server.bind(str(path))
-        self._server.listen()
-        self._server.settimeout(5)
-        self._thread = threading.Thread(target=self._serve, daemon=True)
-        self._thread.start()
-
-    def _serve(self) -> None:
-        while True:
-            try:
-                conn, _ = self._server.accept()
-            except OSError:
-                return
-            with conn, conn.makefile("rb") as lines:
-                for line in lines:
-                    request = json.loads(line)
-                    if not isinstance(request, dict):
-                        return
-                    self.requests.append(request)
-                    found = self.systems.get((str(request.get("vault")), str(request.get("system"))))
-                    response: JsonObject = (
-                        {"ok": True, "result": {"url": "", "authority_info": "", "secrets": dict(found)}}
-                        if found is not None and request.get("op") == "get"
-                        else {"ok": False, "error": "not-granted"})
-                    conn.sendall(json.dumps(response).encode() + b"\n")
-
-    def close(self) -> None:
-        self._server.close()
-        self._thread.join(timeout=5)
-
-
-@pytest.fixture
-def vaultkeeper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeVaultkeeper]:
-    monkeypatch.chdir(tmp_path)
-    daemon = FakeVaultkeeper(Path(SOCKET_NAME), {
-        ("vault-gustaw_claude_server", "Claude test 01"): {"token": "oauth-from-vaultkeeper"},
-    })
-    yield daemon
-    daemon.close()
+LOCAL = """\
+credentials:
+  vault: vault-example
+  socket: /run/example/maya-auth-vaultkeeper-daemon.sock
+  secrets:
+    claude_code_token: {system: "Example Claude 01"}
+listen:
+  extra: 1
+"""
 
 
 def write_local(tmp_path: Path, text: str) -> Path:
@@ -80,101 +34,63 @@ def write_local(tmp_path: Path, text: str) -> Path:
     return path
 
 
-LOCAL_WITH_VAULTKEEPER = f"""\
-credentials:
-  vault: vault-gustaw_claude_server
-  vaultkeeper: {SOCKET}
-  secrets:
-    claude_code_token: {{entry: "Claude test 01"}}
-"""
+def test_committed_configuration_has_no_vault_and_no_system() -> None:
+    creds = settings.credentials(settings.load(local_path=None))
+    assert creds.vault == "" and creds.socket == ""
+    assert creds.secrets == {SecretName.CLAUDE_CODE_TOKEN: dataclasses.replace(
+        CREDENTIALS.secrets[SecretName.CLAUDE_CODE_TOKEN], system="")}
 
 
-# --- the vault entries in local.yaml ---------------------------------------------------
-
-def test_committed_configuration_has_no_vault_entry() -> None:
-    text = settings.CONFIG_FILE.read_text(encoding="utf-8")
-    conf = settings.load(local_path=None)
-    assert re.search(r'entry:\s*"[^<]', text) is None       # only the placeholder of a comment
-    assert conf.get("credentials.secrets.claude_code_token") == {"key": "token", "env": "GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN"}
-    assert conf.get("credentials.vaultkeeper") == ""
-
-
-def test_local_file_adds_the_vault_entry_to_a_secret_reference(tmp_path: Path) -> None:
-    local = write_local(tmp_path, """\
-credentials:
-  secrets:
-    claude_code_token: {entry: "Claude test 01"}
-listen:
-  extra: 1
-""")
-    conf = settings.load(local_path=local)
-    assert conf.get("credentials.secrets.claude_code_token") == {
-        "key": "token", "env": "GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN", "entry": "Claude test 01"}
+def test_local_file_gives_the_vault_the_socket_and_the_system(tmp_path: Path) -> None:
+    conf = settings.load(local_path=write_local(tmp_path, LOCAL))
     # A new key below a section without a validator stays unknown.
     assert conf.unknown_keys == ["listen.extra"]
+    assert settings.credentials(conf) == dataclasses.replace(
+        CREDENTIALS, socket="/run/example/maya-auth-vaultkeeper-daemon.sock")
 
 
-def test_local_field_that_is_not_a_secret_field_stops_the_start(tmp_path: Path) -> None:
-    local = write_local(tmp_path, "credentials:\n  secrets:\n    claude_code_token: {entri: x}\n")
+@pytest.mark.parametrize("text", [
+    "credentials:\n  secrets:\n    claude_code_token: {entry: x}\n",
+    "credentials:\n  secrets:\n    claude_code_token: {system: x, key: \"\", env: X}\n",
+])
+def test_wrong_secret_reference_stops_the_start(tmp_path: Path, text: str) -> None:
     with pytest.raises(cfg.ConfigError):
-        settings.load(local_path=local)
+        settings.load(local_path=write_local(tmp_path, text))
 
 
-def test_vaultkeeper_must_be_an_absolute_path(tmp_path: Path) -> None:
-    local = write_local(tmp_path, "credentials:\n  vaultkeeper: run/vaultkeeper.sock\n")
-    with pytest.raises(cfg.ConfigError):
-        settings.load(local_path=local)
+def test_socket_must_be_an_absolute_path(tmp_path: Path) -> None:
+    with pytest.raises(cfg.ConfigError, match="absolute"):
+        settings.load(local_path=write_local(tmp_path, "credentials:\n  socket: run/daemon.sock\n"))
 
 
-def test_credentials_section_without_vaultkeeper_has_no_such_key() -> None:
-    conf = settings.load(local_path=None)
-    assert "vaultkeeper" not in settings.credentials(conf)
+def test_store_gives_the_preloaded_value_of_each_secret(credential_store: CredentialStore) -> None:
+    assert app_module.read_secret(credential_store, CREDENTIALS, SecretName.CLAUDE_CODE_TOKEN) == TOKEN
 
 
-# --- the secrets of the server ----------------------------------------------------------
-
-def load_with(tmp_path: Path, local_text: str) -> cfg.ConfigFile:
-    """The committed configuration with a local file."""
-    return settings.load(local_path=write_local(tmp_path, local_text))
-
-
-def test_server_reads_its_secrets_through_vaultkeeper(tmp_path: Path, vaultkeeper: FakeVaultkeeper,
-                                                      monkeypatch: pytest.MonkeyPatch) -> None:
-    def no_lookup(name: str, start: Path | None = None) -> Path:
-        raise AssertionError(f"lookup of {name}: vaultkeeper needs no vault folder")
-
-    monkeypatch.setattr(dependencies, "find", no_lookup)
-    secrets = app_module.open_server_secrets(load_with(tmp_path, LOCAL_WITH_VAULTKEEPER))
-    assert secrets.get_secret("claude_code_token") == "oauth-from-vaultkeeper"
-    assert vaultkeeper.requests == [{"op": "get", "vault": "vault-gustaw_claude_server", "system": "Claude test 01"}]
+def test_missing_secret_raises(credential_store: CredentialStore) -> None:
+    ref = dataclasses.replace(CREDENTIALS.secrets[SecretName.CLAUDE_CODE_TOKEN], key="no_such_key")
+    creds = dataclasses.replace(CREDENTIALS, secrets={SecretName.CLAUDE_CODE_TOKEN: ref})
+    with pytest.raises(SecretNotFoundError):
+        app_module.read_secret(credential_store, creds, SecretName.CLAUDE_CODE_TOKEN)
 
 
-def test_server_start_fails_when_vaultkeeper_refuses(tmp_path: Path, vaultkeeper: FakeVaultkeeper) -> None:
-    conf = load_with(tmp_path, LOCAL_WITH_VAULTKEEPER.replace("Claude test 01", "Other 01"))
-    with pytest.raises(secrets_proxy.SecretError, match="not-granted"):
-        app_module.open_server_secrets(conf)
+def test_missing_secret_ends_the_start_with_exit_code_1(tmp_path: Path, credential_store: CredentialStore,
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    def open_store(creds: Credentials) -> CredentialStore:
+        # The fake store does not hold the key: the same error as a preload of the real store.
+        ref = dataclasses.replace(creds.secrets[SecretName.CLAUDE_CODE_TOKEN], key="no_such_key")
+        app_module.read_secret(credential_store, dataclasses.replace(
+            CREDENTIALS, secrets={SecretName.CLAUDE_CODE_TOKEN: ref}), SecretName.CLAUDE_CODE_TOKEN)
+        return credential_store
 
-
-def test_server_without_vault_reads_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GUSTAW_CLAUDE_SERVER_CLAUDE_CODE_TOKEN", "oauth-from-env")
-    secrets = app_module.open_server_secrets(settings.load(local_path=None))
-    assert secrets.get_secret("claude_code_token") == "oauth-from-env"
-
-
-def test_server_with_a_vault_and_no_vaultkeeper_uses_the_vault_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    opened: list[tuple[str, Path]] = []
-
-    class Credential:
-        def secrets(self) -> dict[str, str]:
-            return {"token": "oauth-from-vault"}
-
-    def get_credential(system: str, vault_home: Path) -> Credential:
-        opened.append((system, vault_home))
-        return Credential()
-
-    monkeypatch.setattr(secrets_proxy, "load_get_credential", lambda tool: get_credential)
-    monkeypatch.setattr(dependencies, "find", lambda name, start=None: tmp_path / "found" / name)
-    conf = load_with(tmp_path, LOCAL_WITH_VAULTKEEPER.replace(f"  vaultkeeper: {SOCKET}\n", ""))
-    secrets = app_module.open_server_secrets(conf)
-    assert secrets.get_secret("claude_code_token") == "oauth-from-vault"
-    assert opened == [("Claude test 01", tmp_path / "found" / "vault-gustaw_claude_server")]
+    log_file = tmp_path / "start.log"
+    monkeypatch.setattr(settings, "LOG_FILE", log_file)
+    conf = settings.load(local_path=write_local(tmp_path, LOCAL))
+    monkeypatch.setattr(settings, "load", lambda: conf)
+    monkeypatch.setattr(app_module, "open_store", open_store)
+    try:
+        assert app_module.main() == 1
+        text = log_file.read_text(encoding="utf-8")
+    finally:
+        logs.setup({}, None)
+    assert "ERROR" in text and "Start failed" in text

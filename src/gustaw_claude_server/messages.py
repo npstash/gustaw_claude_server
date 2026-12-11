@@ -1,10 +1,7 @@
 """The messages of the agent API.
 
-The schema is the file messages.schema.json of the Agent Broker. This project keeps no copy.
-The file is in the Agent Broker folder that dependencies.txt finds. If the folder is missing, run setup.sh.
-The search starts in the folder that set_start gives, then in the folder of this module, then in the
-current folder. The server gives the folder of the project to set_start at its start.
-A message that does not agree with its schema is an error.
+The schema is the file messages.schema.json of the client library of the Agent Broker, an installed package.
+This project keeps no copy. A message that does not agree with its schema is an error.
 """
 from __future__ import annotations
 
@@ -12,16 +9,15 @@ import datetime
 import json
 import re
 from functools import lru_cache
-from pathlib import Path
+from importlib import resources
 
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import ValidationError
 
-from . import dependencies
 from .jsontypes import JsonObject
 
-BROKER = "gustaw_agent_broker"
-SCHEMA_PATH = Path("components") / "client" / "src" / "gustaw_agent_broker_client" / "messages.schema.json"
+BROKER_CLIENT = "gustaw_agent_broker_client"
+SCHEMA_FILE = "messages.schema.json"
 
 # SSE event type -> name of the message of the agent API. The server sends `session`, never `agent`.
 EVENT_SCHEMAS = {
@@ -41,47 +37,14 @@ class SchemaNotFoundError(MessageError):
     """The schema file of the Agent Broker is not found."""
 
 
-_start: Path | None = None
-
-
-def set_start(folder: Path) -> None:
-    """Set the folder where the search for the Agent Broker starts: the folder of the project."""
-    global _start
-    _start = Path(folder)
-    schema.cache_clear()
-    _validator.cache_clear()
-
-
-def _starts() -> list[Path]:
-    """The start folders of the search, in the order of the search, each folder one time."""
-    starts: list[Path] = []
-    for folder in (_start, Path(__file__).parent, Path.cwd()):
-        if folder is not None and folder.resolve() not in starts:
-            starts.append(folder.resolve())
-    return starts
-
-
-def schema_file() -> Path:
-    """The schema file in the Agent Broker folder. Raise SchemaNotFoundError if it is missing."""
-    errors: list[str] = []
-    for start in _starts():
-        try:
-            folder = dependencies.find(BROKER, start=start)
-        except dependencies.DependencyError as exc:
-            errors.append(str(exc))
-            continue
-        file = folder / SCHEMA_PATH
-        if file.is_file():
-            return file
-        errors.append(f"{file} is missing")
-    raise SchemaNotFoundError(
-        f"the Agent Broker ({BROKER}) is not found: run setup.sh to check out the repositories. "
-        + " | ".join(errors))
-
-
 @lru_cache(maxsize=1)
 def schema() -> JsonObject:
-    root: JsonObject = json.loads(schema_file().read_text(encoding="utf-8"))
+    """The schema of the messages. Raise SchemaNotFoundError if the client library has no schema file."""
+    try:
+        text = resources.files(BROKER_CLIENT).joinpath(SCHEMA_FILE).read_text(encoding="utf-8")
+    except (ModuleNotFoundError, FileNotFoundError) as exc:
+        raise SchemaNotFoundError(f"{SCHEMA_FILE} of the package {BROKER_CLIENT} is not found: {exc}") from None
+    root: JsonObject = json.loads(text)
     return root
 
 

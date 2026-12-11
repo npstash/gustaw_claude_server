@@ -1,15 +1,16 @@
 # Image of the Claude server.
-# The build context is .local_assets/build/ of the project. update.sh fills it with git archive of this project
-# into opt/gustaw_claude_server/, and the schema file of the Agent Broker into opt/gustaw_agent_broker/.
-# A host mounts the socket folder of vaultkeeper, or the vault and the vault tool beside the code (compose.override.yaml).
-# The base image floats: ARG BASE_IMAGE names it by tag. The build script pulls the tag and gives
+# The build context is the root of the repository: the release workflow builds from the files of the tag.
+# .dockerignore keeps git data and local files out. The image holds no secret and no vault.
+# maya-auth and the client library of the Agent Broker come as release wheels, pinned by URL in requirements.txt.
+# A host mounts the socket folder /run/gustaw of the credential daemon (compose.override.yaml of the host).
+# The base image floats: ARG BASE_IMAGE names it by tag. The release workflow pulls the tag and gives
 # BASE_IMAGE with the digest of the pulled image, so the label gustaw.base.image records the digest.
-# Each build upgrades the apt packages from the live Ubuntu archive. For fixes of OS packages, deploy again.
+# Each build upgrades the apt packages from the live Ubuntu archive. For fixes of OS packages, release again.
 ARG BASE_IMAGE=ubuntu:26.04
 FROM ${BASE_IMAGE}
 ARG BASE_IMAGE
 LABEL gustaw.base.image=${BASE_IMAGE}
-# The build script sets BUILD_TIME at each build: each later step runs again, and apt upgrades the packages.
+# The release workflow sets BUILD_TIME at each build: each later step runs again, and apt upgrades the packages.
 ARG BUILD_TIME=unknown
 LABEL gustaw.build.time=${BUILD_TIME}
 
@@ -32,12 +33,12 @@ RUN printf 'Acquire::Retries "10";\nAcquire::http::Timeout "120";\nAcquire::http
     && rm -rf /var/lib/apt/lists/*
 
 # The pinned packages first: Docker reuses this layer while requirements.txt does not change.
-COPY opt/gustaw_claude_server/requirements.txt /tmp/requirements.txt
+COPY requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/venv \
     && grep -v '^-e ' /tmp/requirements.txt > /tmp/pins.txt \
     && pip install -r /tmp/pins.txt
 
-COPY opt /opt
+COPY . /opt/gustaw_claude_server
 WORKDIR /opt/gustaw_claude_server
 RUN pip install -r requirements.txt -r requirements-dev.txt
 

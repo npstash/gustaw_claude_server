@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 
 from . import config as cfg
-from .jsontypes import JsonObject, JsonValue
+from .jsontypes import JsonValue
 
 PROJECT = Path(__file__).resolve().parents[2]
 CONFIG_FILE = PROJECT / "config" / "config.yaml"
@@ -23,6 +26,11 @@ LOCAL_CONFIG = xdg_folder("XDG_CONFIG_HOME", ".config") / "local.yaml"
 LOG_FILE = xdg_folder("XDG_STATE_HOME", ".local/state") / "logs" / "server.log"
 COMPONENTS = ("api", "claude_session", "watchdog")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")    # the effort levels of Claude Code
+
+
+class SecretName(StrEnum):
+    """The secrets of the server: the keys of ``credentials.secrets``."""
+    CLAUDE_CODE_TOKEN = "claude_code_token"
 
 # A change of these keys applies only after a restart of the server.
 # The server reads them from StartValues. A change of the other keys applies at once.
@@ -53,7 +61,7 @@ def _non_empty_string(value: JsonValue) -> None:
 
 def _socket_path(value: JsonValue) -> None:
     if not isinstance(value, str) or (value and not value.startswith("/")):
-        raise cfg.ConfigError("give an absolute socket path, or an empty text for no vaultkeeper")
+        raise cfg.ConfigError("give an absolute socket path, or an empty text for no credential daemon")
 
 
 def _port(value: JsonValue) -> None:
@@ -80,21 +88,35 @@ VALIDATORS: dict[str, cfg.Validator] = {
     "watchdog.claude_max_restarts": cfg.number_range(1),
     **{f"logging.levels.{c}": cfg.log_level for c in COMPONENTS},
     "credentials.vault": lambda v: None,
-    "credentials.vaultkeeper": _socket_path,
-    **{f"credentials.secrets.{n}": cfg.secret_ref
-       for n in ("claude_code_token",)},
+    "credentials.socket": _socket_path,
+    **{f"credentials.secrets.{n}": cfg.secret_ref for n in SecretName},
 }
 
 
-def credentials(conf: cfg.ConfigFile | cfg.StartValues) -> JsonObject:
-    """The ``credentials`` section for ``secrets_proxy.open_secrets``.
+@dataclass(frozen=True)
+class SecretRef:
+    """One secret of ``credentials.secrets``: the system and the key in the vault, and the environment variable."""
+    system: str
+    key: str
+    env: str
 
-    An empty ``vaultkeeper`` means no vaultkeeper: the section then has no such key.
-    """
-    section = conf.section("credentials")
-    if section.get("vaultkeeper") == "":
-        del section["vaultkeeper"]
-    return section
+
+@dataclass(frozen=True)
+class Credentials:
+    """The ``credentials`` section. An empty ``socket``: no credential daemon, or AUTH_TRANSPORT_SOCKET."""
+    vault: str = ""
+    socket: str = ""
+    secrets: Mapping[SecretName, SecretRef] = field(default_factory=dict)
+
+
+def credentials(conf: cfg.ConfigFile | cfg.StartValues) -> Credentials:
+    """The ``credentials`` section with each secret of SecretName."""
+    secrets: dict[SecretName, SecretRef] = {}
+    for name in SecretName:
+        fields = conf.get_str_map(f"credentials.secrets.{name}")
+        secrets[name] = SecretRef(system=fields["system"], key=fields["key"], env=fields["env"])
+    return Credentials(vault=conf.get_str("credentials.vault"), socket=conf.get_str("credentials.socket"),
+                       secrets=secrets)
 
 
 def load(path: Path = CONFIG_FILE, local_path: Path | None = LOCAL_CONFIG) -> cfg.ConfigFile:

@@ -5,7 +5,7 @@ venv/
 # Python bytecode and build metadata
 *.egg-info/
 
-# The values of the machine for Docker Compose and update.sh
+# The values of the machine for Docker Compose
 .env
 
 # Generated and intermediate files

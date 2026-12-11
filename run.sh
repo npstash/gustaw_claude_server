@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of the Claude server. update.sh builds and runs the container.
+# Tests of the Claude server.
 #   run.sh test [pytest args]   in a venv: install the dev requirements and run the tests (CI)
 set -euo pipefail
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,6 +25,6 @@ case "${1:-}" in
         .venv/bin/python -m pip install --quiet -r requirements-dev.txt
         exec .venv/bin/python -m pytest tests "$@" ;;
     *)
-        echo "usage: run.sh test [pytest args]; update.sh builds and runs the container" >&2
+        echo "usage: run.sh test [pytest args]" >&2
         exit 2 ;;
 esac
