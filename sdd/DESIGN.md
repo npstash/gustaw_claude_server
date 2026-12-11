@@ -420,7 +420,7 @@ At start, the local values replace the defaults of the same keys. A local key th
 
 ### 8.4 Secrets
 
-The server gets its secrets from the credential store of maya-auth (wheel 0.0.4, pinned by URL). The process has one store and one preload. At the start, the server makes the store with the preset `CredentialStoreFactory.default(socket=CREDENTIAL_SOCKET)`. In the preload, it reads each configured secret by VAULT, its system and its key. Later reads give the preloaded values.
+The server gets its secrets from the credential store of maya-auth (wheel 0.0.5, pinned by URL). The process has one store and one preload. At the start, the server makes the store with the preset `CredentialStoreFactory.default(socket=CREDENTIAL_SOCKET)`. In the preload, it reads each configured secret by VAULT, its system and its key. Later reads give the preloaded values.
 
 - The sources are the credential daemon at CREDENTIAL_SOCKET, then the environment variable of the secret, or the file of `<variable>_FILE`.
 - A missing secret stops the start with exit code 1. There is no other fallback.
@@ -472,7 +472,7 @@ The target host: Intel Core Ultra 5 225H, 32 GB, Ubuntu Server 26.04 LTS, Docker
 | `ruamel.yaml` | Claude server | Configuration |
 | `jsonschema` | Claude server | Check of the messages |
 | `gustaw-agent-broker-client` (wheel 0.0.1, pinned by URL) | Claude server | The message schema `messages.schema.json`. The tests also use its contract suite of the agent API. |
-| maya-auth (wheel 0.0.4, pinned by URL), `cryptography`, `keyring`, `argcomplete` | Claude server | Secrets: the credential store, through the credential daemon or the environment |
+| maya-auth (wheel 0.0.5, pinned by URL), `cryptography`, `keyring`, `argcomplete` | Claude server | Secrets: the credential store, through the credential daemon or the environment |
 | maya-auth-vaultkeeper-daemon | Claude server with a vault | Secrets of the granted vault, through CREDENTIAL_SOCKET |
 | `pytest`, `mypy` | Tests | Tests and type check |
 | Ubuntu packages | Claude server | `python3`, `python3-venv`, `ca-certificates`, `git`, and the tools of Claude Code: `nodejs`, `npm`, `build-essential`, `curl`, `ripgrep`, `jq`, and the packages of the build argument EXTRA_APT_PACKAGES (empty) |

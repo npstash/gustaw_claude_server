@@ -175,3 +175,4 @@ The entries below come from the ADL of voice_code, where the Claude server was b
 - 20261211-02 Nestor c7627d0d28a0 The server reads the message schema from the installed wheel gustaw-agent-broker-client 0.0.1; the project looks up no other repository
 - 20261211-03 Nestor c7627d0d28a0 A tag gustaw_claude_server-vX.Y.Z builds the image ghcr.io/npstash/gustaw_claude_server:X.Y.Z and :latest and a release with the deploy bundle and SHA256SUMS; update.sh is removed
 - 20261211-04 Opus-5.5 c7627d0d28a0 pyproject.toml marks the folder of the system in the image, in place of dependencies.txt
+- 20261212-01 Nestor abb4d3c44a8b The server uses maya-auth 0.0.5 and needs a credential daemon with its socket protocol: the result of secrets.get is {url, authority_info, secrets}
